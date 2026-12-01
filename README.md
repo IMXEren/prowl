@@ -391,7 +391,7 @@ The binary comes from, in order:
    releases and checked against the signed checksums published there.
 
 `scripts/cloakbrowser.sh` and `scripts/clearcote.sh` install an engine's binary and the GeoIP
-database its SDK reads, ahead of the first launch. The image build uses the CloakBrowser one.
+database its SDK reads, ahead of the first launch. The image build runs the one for its engine.
 
 The Clearcote engine keeps the persona seed in the profile directory, so a profile presents the
 same machine on every launch.
@@ -437,9 +437,11 @@ display), mounts the `prowl-state` volume at `/state` for the persistent profile
 `shm_size: 2gb`, and
 healthchecks `/healthz`. The service listens on `8191` on the Compose network only; it is
 not published to the host by default. For an opt-in localhost-only debugging bind, use the
-commented `ports` block in `docker-compose.yml`. The image installs the CloakBrowser binary
-and the GeoIP database, runs as a non-root user, and keeps Chromium's `--no-sandbox`
-because containers do not grant the user namespaces its sandbox needs. Compose builds
+commented `ports` block in `docker-compose.yml`. The image installs one browser engine with
+its binary and GeoIP database, CloakBrowser by default; build with
+`--build-arg PROWL_BROWSER_ENGINE=clearcote` for Clearcote. The image runs as a non-root user,
+and keeps Chromium's `--no-sandbox` because containers do not grant the user namespaces its
+sandbox needs. Compose builds
 locally from this public source with the tag `prowl:local`. Release builds also publish an
 authenticated, private image at `ghcr.io/imxeren/prowl`; no public Prowl image is published.
 

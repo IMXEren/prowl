@@ -30,7 +30,11 @@ RUN --mount=type=bind,from=windows_fonts,source=.,target=/tmp/windows-fonts,ro \
         fc-cache -f; \
     fi
 
-ENV PROWL_PROFILE_DIR=/state/profile \
+# Browser engine baked into the image: cloakbrowser or clearcote.
+ARG PROWL_BROWSER_ENGINE=cloakbrowser
+
+ENV PROWL_BROWSER_ENGINE=${PROWL_BROWSER_ENGINE} \
+    PROWL_PROFILE_DIR=/state/profile \
     PROWL_PROFILE_ARCHIVE=/state/browser-profile.zip \
     PIP_NO_CACHE_DIR=1
 
@@ -40,7 +44,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
-RUN uv sync --locked --no-dev --no-editable --no-python-downloads --extra cloakbrowser
+RUN uv sync --locked --no-dev --no-editable --no-python-downloads --extra ${PROWL_BROWSER_ENGINE}
 
 # Run as a non-root user. Chromium keeps --no-sandbox because containers do not
 # grant the user namespaces its sandbox needs; the browser only reaches sites
@@ -48,11 +52,11 @@ RUN uv sync --locked --no-dev --no-editable --no-python-downloads --extra cloakb
 RUN useradd --create-home --uid 10001 browser \
     && mkdir -p /state && chown -R browser:browser /state
 
-# Install the CloakBrowser binary and GeoIP database as the runtime user.
+# Install the engine binary and GeoIP database as the runtime user.
 USER browser
 ENV HOME=/home/browser
-COPY scripts/cloakbrowser.sh /tmp/cloakbrowser.sh
-RUN bash /tmp/cloakbrowser.sh
+COPY scripts/${PROWL_BROWSER_ENGINE}.sh /tmp/engine.sh
+RUN bash /tmp/engine.sh
 
 USER root
 COPY entrypoint /entrypoint
