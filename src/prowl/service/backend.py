@@ -604,10 +604,11 @@ class BrowserBackend:
             elif session.egress != egress:
                 msg = f"isolated session {session_id} is bound to a different egress"
                 raise SessionError(msg)
-            elif session.task is None or session.task.done():
-                if not (session.ready and _context_handle_live(session.context)):
-                    session.ready = False
-                    session.task = asyncio.create_task(self._refresh_isolated(session))
+            elif (session.task is None or session.task.done()) and not (
+                session.ready and _context_handle_live(session.context)
+            ):
+                session.ready = False
+                session.task = asyncio.create_task(self._refresh_isolated(session))
             task = session.task
         if task is not None:
             await task
