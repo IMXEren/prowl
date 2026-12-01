@@ -51,11 +51,8 @@ RUN useradd --create-home --uid 10001 browser \
 # Install the CloakBrowser binary and GeoIP database as the runtime user.
 USER browser
 ENV HOME=/home/browser
-RUN python -c "import httpx; from cloakbrowser import download; from prowl.browser.engines import ensure_binary; download.DOWNLOAD_TIMEOUT = httpx.Timeout(300.0, connect=120.0); ensure_binary()"
-RUN mkdir -p /home/browser/.cloakbrowser/geoip \
-    && curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 \
-        --output /home/browser/.cloakbrowser/geoip/GeoLite2-City.mmdb \
-        "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb"
+COPY scripts/cloakbrowser.sh /tmp/cloakbrowser.sh
+RUN bash /tmp/cloakbrowser.sh
 
 USER root
 COPY entrypoint /entrypoint

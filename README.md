@@ -390,6 +390,9 @@ The binary comes from, in order:
 3. For CloakBrowser without a key, CloakHQ's last keyless build, downloaded from its GitHub
    releases and checked against the signed checksums published there.
 
+`scripts/cloakbrowser.sh` and `scripts/clearcote.sh` install an engine's binary and the GeoIP
+database its SDK reads, ahead of the first launch. The image build uses the CloakBrowser one.
+
 The Clearcote engine keeps the persona seed in the profile directory, so a profile presents the
 same machine on every launch.
 
