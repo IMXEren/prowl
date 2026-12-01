@@ -1,3 +1,9 @@
+## [2.0.0-dev.17](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.16...v2.0.0-dev.17) (2026-12-01)
+
+### Refactoring
+
+* **service:** combine the isolated session refresh condition ([e2efe43](https://github.com/IMXEren/prowl/commit/e2efe4392bccd7486bce7c779a0728ef5120e1f7))
+
 ## [2.0.0-dev.16](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.15...v2.0.0-dev.16) (2026-12-01)
 
 ### New Features
