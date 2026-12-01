@@ -1,3 +1,9 @@
+## [2.0.0-dev.19](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.18...v2.0.0-dev.19) (2026-12-01)
+
+### Dependencies
+
+* **deps:** bump turbohtml from 1.15.3 to 1.16.5 ([2ce0d53](https://github.com/IMXEren/prowl/commit/2ce0d535e8f5f6a78f2528f4c6b64254621a1f0c))
+
 ## [2.0.0-dev.18](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.17...v2.0.0-dev.18) (2026-12-01)
 
 ### Dependencies
