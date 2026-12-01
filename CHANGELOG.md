@@ -1,3 +1,9 @@
+## [2.0.0-dev.18](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.17...v2.0.0-dev.18) (2026-12-01)
+
+### Dependencies
+
+* **deps:** bump ruff from 0.17.1 to 0.17.6 ([50f64f6](https://github.com/IMXEren/prowl/commit/50f64f65134ff30b787c24de64da9abe130a77a4))
+
 ## [2.0.0-dev.17](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.16...v2.0.0-dev.17) (2026-12-01)
 
 ### Refactoring
