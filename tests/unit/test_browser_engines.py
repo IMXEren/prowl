@@ -64,6 +64,7 @@ class CloakBrowserBinaryTests(TestCase):
         for target, value in (
             ("get_cache_dir", MagicMock(return_value=self.cache)),
             ("get_platform_tag", MagicMock(return_value="windows-x64")),
+            ("get_archive_ext", MagicMock(return_value=".zip")),
         ):
             patcher = patch.object(cloakbrowser_engine.sdk_config, target, value)
             patcher.start()
