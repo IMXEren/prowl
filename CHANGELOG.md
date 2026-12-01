@@ -1,3 +1,9 @@
+## [2.0.0-dev.16](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.15...v2.0.0-dev.16) (2026-12-01)
+
+### New Features
+
+* **browser:** select the browser engine through optional extras ([2218d17](https://github.com/IMXEren/prowl/commit/2218d173f5e467a7258bf5d03a97031ae28cac72))
+
 ## [2.0.0-dev.15](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.14...v2.0.0-dev.15) (2026-11-23)
 
 ### Bug Fixes
