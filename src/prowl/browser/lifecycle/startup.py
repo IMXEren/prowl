@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-from cloakbrowser import ensure_binary, launch_persistent_context_async
 from loguru import logger
 
 from prowl.browser.config import (
@@ -31,6 +30,7 @@ from prowl.browser.driver import (
     DriverRemoteAttachConfig,
     DriverStartupConfig,
 )
+from prowl.browser.engines import ensure_binary, launch_persistent_context
 from prowl.browser.exceptions import BrowserShutdownError, BrowserStartError
 from prowl.browser.extensions import extension_launch_arguments
 from prowl.browser.fingerprint import FingerprintManager
@@ -686,7 +686,7 @@ class BrowserLifecycle:
     async def _prime_profile(self, launch_arguments: list[str]) -> None:
         """Launch and close a headless context before Web Data injection."""
         logger.debug("Priming fresh profile to generate User Data...")
-        prime_ctx = await launch_persistent_context_async(
+        prime_ctx = await launch_persistent_context(
             headless=True,
             args=launch_arguments,
             viewport=self.viewport,

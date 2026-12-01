@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, cast
 
 import curl_cffi
-from cloakbrowser import launch_persistent_context_async
 from loguru import logger
 from playwright.async_api import async_playwright
 from pydoll.browser import Chrome
@@ -17,10 +16,10 @@ from pydoll.browser.tab import Tab as PDTab
 from prowl.browser.driver.contexts import (
     BrowserContextHandle,
     BrowserContextManager,
-    apply_human_patch,
     persona_context_options,
     require_session_id,
 )
+from prowl.browser.engines import humanize_context, launch_persistent_context
 from prowl.browser.exceptions import BrowserContextError, BrowserError, BrowserStartError, BrowserTabError
 
 if TYPE_CHECKING:
@@ -75,7 +74,7 @@ async def resolve_cdp_ws_url(cdp_port: int) -> str:
             data = response.json()
             return cast("str", data["webSocketDebuggerUrl"])
     except Exception as exc:
-        msg = f"Failed to resolve WebSocket debugger URL from port {cdp_port}. Is CloakBrowser running?"
+        msg = f"Failed to resolve WebSocket debugger URL from port {cdp_port}. Is the browser running?"
         raise RuntimeError(msg) from exc
 
 
@@ -98,7 +97,7 @@ class BrowserRuntimeState:
     main_ctx_owned: bool = False
     contexts: BrowserContextManager = field(default_factory=BrowserContextManager)
     popup_handler: PopupHandler | None = None
-    #: Whether the running browser was launched with CloakBrowser humanization, so
+    #: Whether the running browser was launched with engine humanization, so
     #: contexts created beside its persistent one get the same patch.
     humanize_contexts: bool = False
 
@@ -113,7 +112,7 @@ class BrowserRuntimeState:
         self.shared_pd = Chrome(options=config.fingerprint_options)
         self.shared_pd._set_browser_preferences_in_user_data_dir(config.user_data_dir)  # noqa: SLF001
 
-        self.main_ctx = await launch_persistent_context_async(
+        self.main_ctx = await launch_persistent_context(
             headless=config.headless,
             args=config.launch_arguments,
             viewport=config.viewport,
@@ -350,7 +349,7 @@ class BrowserRuntimeState:
             if self.popup_handler is not None:
                 context.on("page", self.popup_handler)
             if self.humanize_contexts:
-                apply_human_patch(context)
+                await humanize_context(context)
         except BaseException:
             await context.close()
             raise

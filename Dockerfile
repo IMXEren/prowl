@@ -30,8 +30,7 @@ RUN --mount=type=bind,from=windows_fonts,source=.,target=/tmp/windows-fonts,ro \
         fc-cache -f; \
     fi
 
-ENV CLOAKBROWSER_AUTO_UPDATE="false" \
-    PROWL_PROFILE_DIR=/state/profile \
+ENV PROWL_PROFILE_DIR=/state/profile \
     PROWL_PROFILE_ARCHIVE=/state/browser-profile.zip \
     PIP_NO_CACHE_DIR=1
 
@@ -41,7 +40,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
-RUN uv sync --locked --no-dev --no-editable --no-python-downloads
+RUN uv sync --locked --no-dev --no-editable --no-python-downloads --extra cloakbrowser
 
 # Run as a non-root user. Chromium keeps --no-sandbox because containers do not
 # grant the user namespaces its sandbox needs; the browser only reaches sites
@@ -52,7 +51,7 @@ RUN useradd --create-home --uid 10001 browser \
 # Install the CloakBrowser binary and GeoIP database as the runtime user.
 USER browser
 ENV HOME=/home/browser
-RUN python -c "import httpx; from cloakbrowser import download, ensure_binary; download.DOWNLOAD_TIMEOUT = httpx.Timeout(300.0, connect=120.0); ensure_binary()"
+RUN python -c "import httpx; from cloakbrowser import download; from prowl.browser.engines import ensure_binary; download.DOWNLOAD_TIMEOUT = httpx.Timeout(300.0, connect=120.0); ensure_binary()"
 RUN mkdir -p /home/browser/.cloakbrowser/geoip \
     && curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 \
         --output /home/browser/.cloakbrowser/geoip/GeoLite2-City.mmdb \

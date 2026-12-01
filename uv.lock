@@ -446,17 +446,30 @@ wheels = [
 ]
 
 [[package]]
+name = "clearcote"
+version = "0.71.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "maxminddb" },
+    { name = "playwright" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/77/be/5002d7a8885e5d2c6e0e5198fb80262978c6596eb746694a96be7999da93/clearcote-0.71.2.tar.gz", hash = "sha256:49130b1de806efc0dd1344843dd2e086c1e8d0e2cdc82148b76c448a9ea423dc", size = 608881, upload-time = "2026-11-29T15:59:07.184Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/81/72/36427a918efde35d9befc260c6e96a840b0ccaa4274fdb8b292df426d9d2/clearcote-0.71.2-py3-none-any.whl", hash = "sha256:c167b31fd9b3a1d86e803a45bb3f4194d0915a1176468dc0215c9148b27d84b2", size = 618050, upload-time = "2026-11-29T15:59:05.839Z" },
+]
+
+[[package]]
 name = "cloakbrowser"
-version = "0.6.4"
+version = "0.7.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "playwright" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/16/4c5cfa21e46ecf3d41085dd0134955a0a8cf0462c492f346e0d707ed513e/cloakbrowser-0.6.4.tar.gz", hash = "sha256:88773949a1df8a51dd2eb4da79105cd8c76279646fc26233ed820133bdbbb29f", size = 5838770, upload-time = "2026-10-23T20:07:01.586Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/32/b424e29684397cf0757f74229db94440bdd84bf55b756c7c68c308f3927f/cloakbrowser-0.7.3.tar.gz", hash = "sha256:a68a09101911b347d86c5fbb31053eea15090feaf648f2f596fa974448c24c41", size = 5852619, upload-time = "2026-11-20T05:03:32.079Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/7e/4b6a83ed07504ce371b7e17d488f056b50729a2a1fb9a4cd8583d35ee89d/cloakbrowser-0.6.4-py3-none-any.whl", hash = "sha256:d6d0f988275f20acb1bdc1efa2d4779f46cbcf591269046a28a9b25769cb004f", size = 142532, upload-time = "2026-10-23T20:06:59.397Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/0e/1ef19fde8d2c74535c61b59710699cdbc973fa9e4b85f1233185dd2ce7e5/cloakbrowser-0.7.3-py3-none-any.whl", hash = "sha256:a3fd5f623882faa84e118b23a1c0f9889102a8de8f2676f70ffa19cd117ec23b", size = 140378, upload-time = "2026-11-20T05:03:30.165Z" },
 ]
 
 [package.optional-dependencies]
@@ -1264,7 +1277,6 @@ name = "prowl"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
-    { name = "cloakbrowser", extra = ["geoip"] },
     { name = "cryptography" },
     { name = "curl-cffi" },
     { name = "h11" },
@@ -1276,6 +1288,12 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+clearcote = [
+    { name = "clearcote" },
+]
+cloakbrowser = [
+    { name = "cloakbrowser", extra = ["geoip"] },
+]
 dev = [
     { name = "build" },
     { name = "pytest" },
@@ -1292,13 +1310,14 @@ vision = [
 requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
-    { name = "cloakbrowser", extras = ["geoip"], specifier = "==0.6.4" },
+    { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.71.2" },
+    { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.7.3" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "curl-cffi", specifier = "==0.17.0" },
     { name = "h11", specifier = "==0.16.0" },
     { name = "loguru", specifier = "==0.7.3" },
     { name = "pillow", marker = "extra == 'vision'", specifier = "==13.0.0" },
-    { name = "playwright", specifier = ">=1.53,<1.65" },
+    { name = "playwright", specifier = ">=1.51" },
     { name = "pycryptodome", specifier = "==4.2.0" },
     { name = "pydoll-python", git = "https://github.com/IMXEren/pydoll.git?rev=3.1.0-dev.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.1.1" },
@@ -1306,7 +1325,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.1" },
     { name = "turbohtml", specifier = "==1.15.3" },
 ]
-provides-extras = ["dev", "test", "vision"]
+provides-extras = ["clearcote", "cloakbrowser", "dev", "test", "vision"]
 
 [[package]]
 name = "pycparser"

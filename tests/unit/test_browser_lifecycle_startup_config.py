@@ -238,7 +238,7 @@ class BrowserLifecycleStartupTests(IsolatedAsyncioTestCase):
 
         with (
             patch(
-                "prowl.browser.lifecycle.startup.launch_persistent_context_async",
+                "prowl.browser.lifecycle.startup.launch_persistent_context",
                 AsyncMock(return_value=prime_ctx),
             ),
             patch(

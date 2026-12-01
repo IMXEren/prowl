@@ -92,12 +92,12 @@ class BinaryPrerequisiteTests(TestCase):
     """The binary prerequisite must refuse anything that would trigger a download."""
 
     def test_existing_override_is_honored(self) -> None:
-        """Happy path: an existing CLOAKBROWSER_BINARY_PATH is returned unchanged."""
+        """Happy path: an existing PROWL_BROWSER_BINARY is returned unchanged."""
         with tempfile.TemporaryDirectory() as raw:
             binary = Path(raw) / "chrome.exe"
             binary.write_bytes(b"binary")
             resolved = probe._resolve_binary_path(
-                environ={"CLOAKBROWSER_BINARY_PATH": str(binary)},
+                environ={"PROWL_BROWSER_BINARY": str(binary)},
                 info=lambda: {"installed": False, "binary_path": "ignored"},
             )
             self.assertEqual(resolved, str(binary))
@@ -108,7 +108,7 @@ class BinaryPrerequisiteTests(TestCase):
             missing = str(Path(raw) / "absent.exe")
             with self.assertRaises(probe.ProbePrerequisiteError):
                 probe._resolve_binary_path(
-                    environ={"CLOAKBROWSER_BINARY_PATH": missing},
+                    environ={"PROWL_BROWSER_BINARY": missing},
                     info=lambda: {"installed": True, "binary_path": "ignored"},
                 )
 
@@ -191,15 +191,15 @@ class OfflineWrapperTests(IsolatedAsyncioTestCase):
         """Happy path: both Prowl launch modules are patched, then restored on exit."""
         startup = probe.lifecycle_startup
         runtime = probe.driver_runtime
-        before_startup = startup.launch_persistent_context_async
-        before_runtime = runtime.launch_persistent_context_async
+        before_startup = startup.launch_persistent_context
+        before_runtime = runtime.launch_persistent_context
 
         with probe._offline_launch_patches():
-            self.assertIs(startup.launch_persistent_context_async, probe._offline_launch)
-            self.assertIs(runtime.launch_persistent_context_async, probe._offline_launch)
+            self.assertIs(startup.launch_persistent_context, probe._offline_launch)
+            self.assertIs(runtime.launch_persistent_context, probe._offline_launch)
 
-        self.assertIs(startup.launch_persistent_context_async, before_startup)
-        self.assertIs(runtime.launch_persistent_context_async, before_runtime)
+        self.assertIs(startup.launch_persistent_context, before_startup)
+        self.assertIs(runtime.launch_persistent_context, before_runtime)
 
 
 class CookieGateTests(IsolatedAsyncioTestCase):
@@ -398,7 +398,7 @@ class ProbeReviewRegressions(IsolatedAsyncioTestCase):
 
     def test_binary_directory_is_not_an_executable_prerequisite(self) -> None:
         with tempfile.TemporaryDirectory() as raw, self.assertRaises(probe.ProbePrerequisiteError):
-            probe._resolve_binary_path(environ={"CLOAKBROWSER_BINARY_PATH": raw})
+            probe._resolve_binary_path(environ={"PROWL_BROWSER_BINARY": raw})
 
     def test_stale_installed_binary_metadata_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as raw, self.assertRaises(probe.ProbePrerequisiteError):

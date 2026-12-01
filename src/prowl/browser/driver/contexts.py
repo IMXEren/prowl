@@ -14,9 +14,6 @@ import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, TypedDict, cast
 
-from cloakbrowser.human import patch_context_async
-from cloakbrowser.human import resolve_config as resolve_human_config
-
 from prowl.browser.config import DEFAULT_MAX_CONTEXTS
 from prowl.browser.exceptions import BrowserContextError
 
@@ -43,7 +40,6 @@ _PERSONA_CONTEXT_OPTIONS = {
     "screen": "screen",
     "colorScheme": "color_scheme",
 }
-_HUMAN_PRESET = "default"
 
 
 def persona_context_options(context: PWBrowserCtx) -> PersonaContextOptions:
@@ -65,16 +61,6 @@ def require_session_id(session_id: object) -> str:
         msg = "A session context needs a non-empty session id."
         raise BrowserContextError(msg)
     return session_id
-
-
-def apply_human_patch(context: PWBrowserCtx) -> None:
-    """Apply CloakBrowser's public humanize patch to a context created outside its launch.
-
-    CloakBrowser patches the persistent context on its own launch path; a context Prowl
-    creates beside it gets the same patch through the same helper, so interaction is
-    humanized in both.
-    """
-    patch_context_async(context, resolve_human_config(_HUMAN_PRESET, None))
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,7 +263,6 @@ class BrowserContextManager:
 __all__ = [
     "BrowserContextHandle",
     "BrowserContextManager",
-    "apply_human_patch",
     "persona_context_options",
     "require_session_id",
 ]

@@ -156,7 +156,7 @@ class PrerequisiteTests(TestCase):
             missing = str(Path(raw) / "absent.exe")
             with self.assertRaises(probe.ProbePrerequisiteError):
                 probe._resolve_binary_path(
-                    environ={"CLOAKBROWSER_BINARY_PATH": missing},
+                    environ={"PROWL_BROWSER_BINARY": missing},
                     info=lambda: {"installed": False, "binary_path": "ignored"},
                 )
 

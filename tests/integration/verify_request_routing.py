@@ -680,7 +680,7 @@ async def _run(directory: Path, binary_path: str, probe: _Probe) -> None:
         servers.append(site_b)
         _fill_pages(state_a, state_b)
         with (
-            mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary_path}),
+            mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary_path}),
             _offline_launch_patches(),
             _pinned_tls_patches(cert_path),
             _counted_seams(counters),

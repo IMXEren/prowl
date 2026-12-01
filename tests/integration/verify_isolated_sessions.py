@@ -215,17 +215,17 @@ def _resolve_binary_path(
 ) -> str:
     """Return the installed CloakBrowser binary path, refusing anything that would download.
 
-    An existing ``CLOAKBROWSER_BINARY_PATH`` is honored as-is; otherwise the read-only
+    An existing ``PROWL_BROWSER_BINARY`` is honored as-is; otherwise the read-only
     ``cloakbrowser.binary_info`` installation probe is used. A missing binary is a hard refusal
     so the probe never triggers a download.
 
     :raises ProbePrerequisiteError: when the override is missing or no binary is installed.
     """
     env = os.environ if environ is None else environ
-    override = env.get("CLOAKBROWSER_BINARY_PATH", "").strip()
+    override = env.get("PROWL_BROWSER_BINARY", "").strip()
     if override:
         if not Path(override).is_file():
-            msg = f"CLOAKBROWSER_BINARY_PATH points at a missing binary: {override}"
+            msg = f"PROWL_BROWSER_BINARY points at a missing binary: {override}"
             raise ProbePrerequisiteError(msg)
         return override
 
@@ -233,7 +233,7 @@ def _resolve_binary_path(
     if not installed.get("installed"):
         msg = (
             "No installed CloakBrowser binary was found. Install one or point "
-            "CLOAKBROWSER_BINARY_PATH at an existing binary; this probe never downloads."
+            "PROWL_BROWSER_BINARY at an existing binary; this probe never downloads."
         )
         raise ProbePrerequisiteError(msg)
     path = Path(installed["binary_path"])
@@ -259,8 +259,8 @@ async def _offline_launch(*args: Any, **kwargs: Any) -> Any:
 def _offline_launch_patches() -> Iterator[None]:
     """Patch both Prowl launch seams to the offline wrapper, restoring them on exit."""
     with (
-        mock.patch.object(lifecycle_startup, "launch_persistent_context_async", _offline_launch),
-        mock.patch.object(driver_runtime, "launch_persistent_context_async", _offline_launch),
+        mock.patch.object(lifecycle_startup, "launch_persistent_context", _offline_launch),
+        mock.patch.object(driver_runtime, "launch_persistent_context", _offline_launch),
     ):
         yield
 
@@ -802,7 +802,7 @@ async def _run(directory: Path, binary_path: str, probe: _Probe) -> None:
         servers.append(site_b)
         _fill_pages(state_a, state_b, a_url, b_url)
         with (
-            mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary_path}),
+            mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary_path}),
             _offline_launch_patches(),
         ):
             config = BrowserConfig(

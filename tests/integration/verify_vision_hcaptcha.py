@@ -320,8 +320,8 @@ def _launch_patches(record_video_dir: Path | None = None) -> Iterator[None]:
         return await _offline_launch_with_tls(*args, **kwargs)
 
     with (
-        mock.patch.object(lifecycle_startup, "launch_persistent_context_async", launch),
-        mock.patch.object(driver_runtime, "launch_persistent_context_async", launch),
+        mock.patch.object(lifecycle_startup, "launch_persistent_context", launch),
+        mock.patch.object(driver_runtime, "launch_persistent_context", launch),
     ):
         yield
 
@@ -492,7 +492,7 @@ async def _run(video_output: Path | None = None) -> None:
             backend = BrowserBackend(config, vision_settings=settings)
             try:
                 with (
-                    mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary}),
+                    mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary}),
                     _launch_patches(root / "recordings" if video_output is not None else None),
                 ):
                     Browser.configure(config)

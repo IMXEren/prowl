@@ -1,7 +1,7 @@
 # prowl
 
 A reusable browser automation core, a FlareSolverr-compatible HTTP service, and a
-small CLI for loading pages through a real CloakBrowser/pydoll browser. Prowl renders
+small CLI for loading pages through a real Chromium browser driven by Playwright and PyDoll. Prowl renders
 JavaScript, persists browser state, performs browser-origin GET and POST requests, and
 returns the resulting document, headers, and cookies to callers that need more than a
 plain HTTP client.
@@ -17,6 +17,7 @@ src/prowl/
     page_handler.py   PageHandler/PageResponse, challenge handling, DOM tree building, POST fetch
     cookies.py        cookie persistence helpers
     driver/           concrete Playwright + pydoll driver ownership
+    engines/          browser engine selection (CloakBrowser, Clearcote)
     lifecycle/        startup, profile warm/pack, shutdown state machine
     profile/          Chromium search-engine injection
   shutdown.py         generic process signal/cancellation coordinator
@@ -24,7 +25,7 @@ src/prowl/
   cli.py              `prowl fetch` / `prowl serve`
 ```
 
-The browser core uses Playwright and PyDoll/CloakBrowser for rendering and input, with persistent profiles and request-scoped cleanup. The service adds configuration, request routing, and the HTTP API.
+The browser core uses Playwright and PyDoll for rendering and input, with persistent profiles and request-scoped cleanup. The Chromium build comes from a selectable browser engine. The service adds configuration, request routing, and the HTTP API.
 
 ## Profiles are persistent trust assets
 
@@ -369,6 +370,29 @@ idle timeout or an explicit `browser.close`.
 `browser.close` reports the ids it closed, and closing a tab that is not open is a no-op, so the
 command is safe to retry.
 
+## Browser engine
+
+The Chromium build Prowl launches comes from an engine, installed as an extra and picked with
+`PROWL_BROWSER_ENGINE`: `cloakbrowser` (default, `prowl[cloakbrowser]`) or `clearcote`
+(`prowl[clearcote]`). Install several with `pip install "prowl[cloakbrowser,clearcote]"`. One
+engine runs per Prowl process.
+
+The engine owns the binary, its fingerprint switches, the persistent launch and humanized input.
+Everything else, including contexts, egress, the CDP gateway and challenge solvers, is the same
+for both. Prowl translates its own settings for each engine SDK, so no SDK-specific variables are
+needed, and it never lets an SDK update its binary on its own.
+
+The binary comes from, in order:
+
+1. `PROWL_BROWSER_BINARY`, a supplied executable.
+2. The engine SDK, which downloads and verifies its build. CloakBrowser's SDK does this only
+   with a license key.
+3. For CloakBrowser without a key, CloakHQ's last keyless build, downloaded from its GitHub
+   releases and checked against the signed checksums published there.
+
+The Clearcote engine keeps the persona seed in the profile directory, so a profile presents the
+same machine on every launch.
+
 ## Window size and display
 
 The browser renders into a headed window on the container's X display. By default it launches at a
@@ -540,7 +564,7 @@ redistributed or published without a separate license from CloakHQ.
 
 ```bash
 uv venv
-uv pip install -e '.[dev]'
+uv pip install -e '.[dev,cloakbrowser]'
 uv run pytest
 uv run ruff format --check . && uv run ruff check .
 uv run python -m build

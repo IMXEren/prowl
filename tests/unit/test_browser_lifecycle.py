@@ -665,7 +665,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
         extras = [
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=False),
             patch(
-                "prowl.browser.lifecycle.startup.launch_persistent_context_async",
+                "prowl.browser.lifecycle.startup.launch_persistent_context",
                 return_value=mock_prime,
             ),
         ]
@@ -688,7 +688,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
         extras = [
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=False),
             patch(
-                "prowl.browser.lifecycle.startup.launch_persistent_context_async",
+                "prowl.browser.lifecycle.startup.launch_persistent_context",
                 return_value=mock_prime,
             ),
         ]
@@ -714,7 +714,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 side_effect=RuntimeError("main launch failed"),
             ),
         ]
@@ -743,7 +743,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch(
@@ -778,7 +778,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -814,7 +814,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -846,7 +846,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 side_effect=RuntimeError("launch failed"),
             ),
         ]
@@ -873,11 +873,11 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=False),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.lifecycle.startup.launch_persistent_context_async",
+                "prowl.browser.lifecycle.startup.launch_persistent_context",
                 return_value=mock_prime,
             ),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 side_effect=RuntimeError("main launch failed"),
             ),
         ]
@@ -911,11 +911,11 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=False),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.lifecycle.startup.launch_persistent_context_async",
+                "prowl.browser.lifecycle.startup.launch_persistent_context",
                 return_value=mock_prime,
             ),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -957,7 +957,7 @@ class StartupRollbackTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 side_effect=RuntimeError("primary"),
             ),
         ]
@@ -1016,7 +1016,7 @@ class HandlerRegistrationTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1046,7 +1046,7 @@ class HandlerRegistrationTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1073,7 +1073,7 @@ class HandlerRegistrationTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=MagicMock(connect=AsyncMock())),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=MagicMock(pages=[MagicMock()]),
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1121,7 +1121,7 @@ class HandlerRegistrationTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=MagicMock(connect=AsyncMock())),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=MagicMock(pages=[MagicMock()]),
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1391,7 +1391,7 @@ class ReuseTests(IsolatedAsyncioTestCase):
                 patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
                 patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
                 patch(
-                    "prowl.browser.driver.runtime.launch_persistent_context_async",
+                    "prowl.browser.driver.runtime.launch_persistent_context",
                     return_value=mock_main_ctx,
                 ),
                 patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1433,7 +1433,7 @@ class ReuseTests(IsolatedAsyncioTestCase):
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch("prowl.browser.driver.runtime.Chrome", return_value=mock_pd),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 return_value=mock_main_ctx,
             ),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", return_value="ws://localhost:9999"),
@@ -1514,7 +1514,7 @@ class StartDuringShutdownTests(IsolatedAsyncioTestCase):
             patch.object(BrowserLifecycle, "unpack_profile", return_value=False),
             patch("prowl.browser.lifecycle.startup.Path.exists", return_value=True),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 side_effect=RuntimeError("launch failed"),
             ),
         ):

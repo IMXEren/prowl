@@ -144,9 +144,9 @@ async def _run(  # noqa: PLR0915 - one owned browser lifecycle
         try:
             with (
                 setup,
-                mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": _resolve_binary_path()}),
-                mock.patch.object(lifecycle_startup, "launch_persistent_context_async", launch),
-                mock.patch.object(driver_runtime, "launch_persistent_context_async", launch),
+                mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": _resolve_binary_path()}),
+                mock.patch.object(lifecycle_startup, "launch_persistent_context", launch),
+                mock.patch.object(driver_runtime, "launch_persistent_context", launch),
             ):
                 Browser.configure(config)
                 if Browser._webdata_path().parent.parent.resolve() != profile.resolve():

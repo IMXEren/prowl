@@ -362,7 +362,7 @@ async def _run(directory: Path, binary_path: str, probe: _Probe) -> None:
     """Run every stage under the offline launch patch, all of it inside *directory*."""
     paths = _paths(directory)
     with (
-        mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary_path}),
+        mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary_path}),
         _offline_launch_patches(),
     ):
         await _initial_default(probe, paths)

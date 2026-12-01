@@ -206,7 +206,7 @@ async def run() -> int:
         )
         counters = _Counters()
         with (
-            mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary}),
+            mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary}),
             _offline_launch_patches(),
             _pinned_tls_patches(cert),
             _counted_seams(counters),

@@ -12,8 +12,7 @@ license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = [
     "loguru==0.7.3",
-    "cloakbrowser[geoip]==0.6.4",
-    "playwright>=1.53,<1.65",  # CloakBrowser uses Playwright internals renamed in 1.65.
+    "playwright>=1.51",
     "curl_cffi==0.17.0",
     "pydoll-python @ git+https://github.com/IMXEren/pydoll.git@3.1.0-dev.1",
     "turbohtml==1.15.3",
@@ -35,6 +34,12 @@ dev = [
 ]
 vision = [
     "Pillow==13.0.0",
+]
+cloakbrowser = [
+    "cloakbrowser[geoip]==0.7.3",
+]
+clearcote = [
+    "clearcote==0.71.2",
 ]
 
 [project.scripts]

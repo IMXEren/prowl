@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from pydoll.constants import PageLoadState
 
+from prowl.browser import engines
 from prowl.browser.options import BrowserOptions
 
 if TYPE_CHECKING:
@@ -38,13 +39,8 @@ class FingerprintManager:
             screen = {"width": configured[0], "height": configured[1]}
 
         self.options.add_argument(f"--window-size={screen['width']},{screen['height']}")
-        self.options.add_argument(f"--fingerprint-screen-width={screen['width']}")
-        self.options.add_argument(f"--fingerprint-screen-height={screen['height']}")
-
-        self.options.add_argument("--fingerprint-storage-quota=1000")  # in MB
-        self.options.add_argument("--fingerprint-noise=false")
-        self.options.add_argument("--fingerprint-windows-font-metrics")
-        self.options.add_argument("--fingerprint-allow-3p-cookies")
+        for argument in engines.fingerprint_arguments(screen):
+            self.options.add_argument(argument)
 
         # for docker with vnc
         self.options.add_argument("--use-gl=angle")

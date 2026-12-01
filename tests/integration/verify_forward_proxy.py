@@ -594,7 +594,7 @@ async def _main() -> int:
         state.pages["/"] = _ProbePage.INDEX
         state.pages["/js"] = _ProbePage.JS_REQUIRED
         try:
-            with mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary}):
+            with mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary}):
                 results = await _run_probe(directory, origin_cert, origin_url, state, (observed, media_observed))
         finally:
             servers_ok = _cleanup_servers(server)

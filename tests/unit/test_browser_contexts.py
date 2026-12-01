@@ -277,19 +277,15 @@ class BrowserContextRuntimeTests(IsolatedAsyncioTestCase):
     async def test_isolated_context_registers_popup_routing_and_humanize_patch(self) -> None:
         """Invariant: popup routing is registered per context and humanization is applied."""
         self.fixture.state.humanize_contexts = True
-        with (
-            patch("prowl.browser.driver.contexts.patch_context_async") as patch_context,
-            patch("prowl.browser.driver.contexts.resolve_human_config", return_value="cfg") as resolve_config,
-        ):
+        with patch("prowl.browser.driver.runtime.humanize_context") as patch_context:
             handle = await self.fixture.isolated("session-a")
 
         self.assertEqual(cast("_FakeContext", handle.context).popup_handlers, [self.fixture.state.popup_handler])
-        resolve_config.assert_called_once_with("default", None)
-        patch_context.assert_called_once_with(handle.context, "cfg")
+        patch_context.assert_awaited_once_with(handle.context)
 
     async def test_isolated_context_skips_humanize_when_the_launch_did(self) -> None:
         """Boundary: humanization is only applied when the launch enabled it."""
-        with patch("prowl.browser.driver.contexts.patch_context_async") as patch_context:
+        with patch("prowl.browser.driver.runtime.humanize_context") as patch_context:
             await self.fixture.isolated("session-a")
 
         patch_context.assert_not_called()
@@ -515,18 +511,12 @@ class BrowserContextRuntimeTests(IsolatedAsyncioTestCase):
     async def test_human_patch_failure_closes_unregistered_context(self) -> None:
         self.fixture.state.humanize_contexts = True
         with (
-            patch("prowl.browser.driver.runtime.apply_human_patch", side_effect=RuntimeError("patch failed")),
+            patch("prowl.browser.driver.runtime.humanize_context", side_effect=RuntimeError("patch failed")),
             self.assertRaisesRegex(RuntimeError, "patch failed"),
         ):
             await self.fixture.isolated("session-a")
         self.assertTrue(self.fixture.browser.created[0].is_closed())
         self.assertEqual(self.fixture.state.contexts.isolated_ids(), ())
-
-    async def test_real_human_config_resolver_returns_a_configuration(self) -> None:
-        self.fixture.state.humanize_contexts = True
-        with patch("prowl.browser.driver.contexts.patch_context_async") as patch_context:
-            await self.fixture.isolated("session-a")
-        self.assertIsInstance(patch_context.call_args.args[1].typing_delay, (int, float))
 
     async def test_target_discovery_failure_closes_page_and_detaches_cdp(self) -> None:
         page = await self.fixture.main.new_page()

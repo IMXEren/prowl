@@ -197,7 +197,7 @@ class RuntimeStartupOrderingTests(IsolatedAsyncioTestCase):
         runtime = BrowserRuntimeState(max_groups=1)
         with (
             patch("prowl.browser.driver.runtime.Chrome", return_value=chrome),
-            patch("prowl.browser.driver.runtime.launch_persistent_context_async", side_effect=launch),
+            patch("prowl.browser.driver.runtime.launch_persistent_context", side_effect=launch),
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", side_effect=resolve),
             patch("prowl.browser.driver.runtime.asyncio.sleep", AsyncMock()),
         ):
@@ -219,7 +219,7 @@ class RuntimeStartupOrderingTests(IsolatedAsyncioTestCase):
         with (
             patch("prowl.browser.driver.runtime.Chrome", return_value=chrome),
             patch(
-                "prowl.browser.driver.runtime.launch_persistent_context_async",
+                "prowl.browser.driver.runtime.launch_persistent_context",
                 AsyncMock(return_value=context),
             ),
             patch(
@@ -254,7 +254,7 @@ class RuntimeStartupOrderingTests(IsolatedAsyncioTestCase):
         runtime = BrowserRuntimeState(max_groups=1)
         with (
             patch("prowl.browser.driver.runtime.Chrome", return_value=chrome),
-            patch("prowl.browser.driver.runtime.launch_persistent_context_async", AsyncMock()) as launch,
+            patch("prowl.browser.driver.runtime.launch_persistent_context", AsyncMock()) as launch,
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", AsyncMock()) as resolve,
         ):
             await runtime.attach_remote(
@@ -297,7 +297,7 @@ class RuntimeStartupOrderingTests(IsolatedAsyncioTestCase):
         with (
             patch("prowl.browser.driver.runtime.Chrome", return_value=chrome),
             patch("prowl.browser.driver.runtime.async_playwright", return_value=playwright_owner),
-            patch("prowl.browser.driver.runtime.launch_persistent_context_async", AsyncMock()) as launch,
+            patch("prowl.browser.driver.runtime.launch_persistent_context", AsyncMock()) as launch,
             patch("prowl.browser.driver.runtime.resolve_cdp_ws_url", AsyncMock()) as resolve,
         ):
             await runtime.attach_remote(

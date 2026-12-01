@@ -32,10 +32,8 @@ jobs:
           uv run python -m playwright install-deps chromium
           sudo apt-get update
           sudo apt-get install -y xvfb
-      - name: Install CloakBrowser binary
-        env:
-          CLOAKBROWSER_AUTO_UPDATE: "false"
-        run: uv run python -c 'from cloakbrowser import ensure_binary; ensure_binary()'
+      - name: Install browser engine binary
+        run: uv run python -c 'from prowl.browser.engines import ensure_binary; ensure_binary()'
       - name: Live CAPTCHA providers
         run: |
           test -n "$PROWL_VISION_VLM_ENDPOINT" && test -n "$PROWL_VISION_VLM_MODEL" && test -n "$PROWL_VISION_VLM_API_KEY"

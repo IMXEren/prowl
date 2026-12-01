@@ -438,7 +438,7 @@ async def _run(directory: Path, binary_path: str, probe: _Probe) -> None:
         servers.append(server)
         state.pages[_STATE_PATH] = _STATE_PAGE
         with (
-            mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": binary_path}),
+            mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": binary_path}),
             _offline_launch_patches(),
         ):
             await _run_owned(directory, url, probe)

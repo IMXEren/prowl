@@ -104,7 +104,7 @@ class BrowserContextRestoreTests(IsolatedAsyncioTestCase):
         """Invariant: popup routing and humanization still apply to a restored context."""
         self.fixture.state.humanize_contexts = True
 
-        with patch("prowl.browser.driver.runtime.apply_human_patch") as human_patch:
+        with patch("prowl.browser.driver.runtime.humanize_context") as human_patch:
             await self.browser_cls.get_context("session-a", storage_state=_minimal_state())
 
         context = self.fixture.created_contexts[0]

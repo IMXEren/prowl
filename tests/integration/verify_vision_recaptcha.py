@@ -213,7 +213,7 @@ async def main() -> None:
             backend = BrowserBackend(config, vision_settings=settings)
             try:
                 with (
-                    mock.patch.dict(os.environ, {"CLOAKBROWSER_BINARY_PATH": _resolve_binary_path()}),
+                    mock.patch.dict(os.environ, {"PROWL_BROWSER_BINARY": _resolve_binary_path()}),
                     _launch_patches(),
                 ):
                     Browser.configure(config)
