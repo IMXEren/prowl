@@ -30,15 +30,21 @@ RUN --mount=type=bind,from=windows_fonts,source=.,target=/tmp/windows-fonts,ro \
         fc-cache -f; \
     fi
 
-ENV CLOAKBROWSER_AUTO_UPDATE="false" \
+# Browser engine baked into the image: cloakbrowser or clearcote.
+ARG PROWL_BROWSER_ENGINE=cloakbrowser
+
+ENV PROWL_BROWSER_ENGINE=${PROWL_BROWSER_ENGINE} \
     PROWL_PROFILE_DIR=/state/profile \
     PROWL_PROFILE_ARCHIVE=/state/browser-profile.zip \
     PIP_NO_CACHE_DIR=1
 
+COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv
+ENV PATH="/app/.venv/bin:$PATH"
+
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
-RUN python -m pip install --upgrade pip && pip install .
+RUN uv sync --locked --no-dev --no-editable --no-python-downloads --extra ${PROWL_BROWSER_ENGINE}
 
 # Run as a non-root user. Chromium keeps --no-sandbox because containers do not
 # grant the user namespaces its sandbox needs; the browser only reaches sites
@@ -46,14 +52,11 @@ RUN python -m pip install --upgrade pip && pip install .
 RUN useradd --create-home --uid 10001 browser \
     && mkdir -p /state && chown -R browser:browser /state
 
-# Install the CloakBrowser binary and GeoIP database as the runtime user.
+# Install the engine binary and GeoIP database as the runtime user.
 USER browser
 ENV HOME=/home/browser
-RUN python -c "import httpx; from cloakbrowser import download, ensure_binary; download.DOWNLOAD_TIMEOUT = httpx.Timeout(300.0, connect=120.0); ensure_binary()"
-RUN mkdir -p /home/browser/.cloakbrowser/geoip \
-    && curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 \
-        --output /home/browser/.cloakbrowser/geoip/GeoLite2-City.mmdb \
-        "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb"
+COPY scripts/${PROWL_BROWSER_ENGINE}.sh /tmp/engine.sh
+RUN bash /tmp/engine.sh
 
 USER root
 COPY entrypoint /entrypoint
