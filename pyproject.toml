@@ -25,10 +25,10 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
-    "pytest==9.1.1",
+    "pytest==9.2.0",
 ]
 dev = [
-    "pytest==9.1.1",
+    "pytest==9.2.0",
     "ruff==0.17.6",
     "build>=1.2",
 ]
