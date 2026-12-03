@@ -12,7 +12,7 @@ license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = [
     "loguru==0.7.3",
-    "playwright>=1.51",
+    "playwright>=1.65.2",
     "curl_cffi==0.17.0",
     "pydoll-python @ git+https://github.com/IMXEren/pydoll.git@3.1.0-dev.1",
     "turbohtml==1.16.5",
