@@ -452,15 +452,15 @@ wheels = [
 
 [[package]]
 name = "clearcote"
-version = "0.71.2"
+version = "0.78.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "maxminddb" },
     { name = "playwright" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/77/be/5002d7a8885e5d2c6e0e5198fb80262978c6596eb746694a96be7999da93/clearcote-0.71.2.tar.gz", hash = "sha256:49130b1de806efc0dd1344843dd2e086c1e8d0e2cdc82148b76c448a9ea423dc", size = 608881, upload-time = "2026-11-29T15:59:07.184Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/b2/dbcaafafbddc3849d7f4a0da9c9d4729a96bd951af64b058e0fae09e9fc4/clearcote-0.78.0.tar.gz", hash = "sha256:14e044379324fe9b8c5f3e47730efb0f9855a6d9ad6e9c876ae48fc12c969562", size = 628562, upload-time = "2026-12-21T11:19:07.003Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/72/36427a918efde35d9befc260c6e96a840b0ccaa4274fdb8b292df426d9d2/clearcote-0.71.2-py3-none-any.whl", hash = "sha256:c167b31fd9b3a1d86e803a45bb3f4194d0915a1176468dc0215c9148b27d84b2", size = 618050, upload-time = "2026-11-29T15:59:05.839Z" },
+    { url = "https://files.pythonhosted.org/packages/73/01/6f77ebafa2f695ffb851a29b2eafacb519da683f9031912dc9d21836ec11/clearcote-0.78.0-py3-none-any.whl", hash = "sha256:ddc1a73b987c22fb0da2c97d0584dcb6114073d8e2bd7aa7cb5921a593198657", size = 638157, upload-time = "2026-12-21T11:19:05.555Z" },
 ]
 
 [[package]]
@@ -1324,7 +1324,7 @@ vision = [
 requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
-    { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.71.2" },
+    { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.78.0" },
     { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.7.3" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "curl-cffi", specifier = "==0.17.1" },

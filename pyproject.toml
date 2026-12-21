@@ -39,7 +39,7 @@ cloakbrowser = [
     "cloakbrowser[geoip]==0.7.3",
 ]
 clearcote = [
-    "clearcote==0.71.2",
+    "clearcote==0.78.0",
 ]
 
 [project.scripts]
