@@ -1,3 +1,9 @@
+## [2.0.0-dev.25](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.24...v2.0.0-dev.25) (2026-12-21)
+
+### Dependencies
+
+* **deps:** lock playwright at 1.65.3 ([f0dd233](https://github.com/IMXEren/prowl/commit/f0dd2335c97a577cbafa217384a62137f0c80191))
+
 ## [2.0.0-dev.24](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.23...v2.0.0-dev.24) (2026-12-21)
 
 ### Dependencies
