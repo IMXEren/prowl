@@ -1,3 +1,9 @@
+## [2.0.0-dev.21](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.20...v2.0.0-dev.21) (2026-12-21)
+
+### Dependencies
+
+* **deps:** bump pytest from 9.1.1 to 9.2.0 ([8f1e345](https://github.com/IMXEren/prowl/commit/8f1e345033831123ac7f40563936099d577f9663))
+
 ## [2.0.0-dev.20](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.19...v2.0.0-dev.20) (2026-12-01)
 
 ### Dependencies
