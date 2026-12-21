@@ -465,16 +465,16 @@ wheels = [
 
 [[package]]
 name = "cloakbrowser"
-version = "0.7.3"
+version = "0.8.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "playwright" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f2/32/b424e29684397cf0757f74229db94440bdd84bf55b756c7c68c308f3927f/cloakbrowser-0.7.3.tar.gz", hash = "sha256:a68a09101911b347d86c5fbb31053eea15090feaf648f2f596fa974448c24c41", size = 5852619, upload-time = "2026-11-20T05:03:32.079Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/af/c7/5071fa0aa5278a4e94bebdcaa4cf7f8e74b20fa6ebd47f32f150f25cfd63/cloakbrowser-0.8.1.tar.gz", hash = "sha256:71b7d2bbc2fbd748c1e3fd6abe959be4cbcc85fc8d4163d0ffdd84741aa892ea", size = 5860331, upload-time = "2026-12-14T07:29:09.398Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/0e/1ef19fde8d2c74535c61b59710699cdbc973fa9e4b85f1233185dd2ce7e5/cloakbrowser-0.7.3-py3-none-any.whl", hash = "sha256:a3fd5f623882faa84e118b23a1c0f9889102a8de8f2676f70ffa19cd117ec23b", size = 140378, upload-time = "2026-11-20T05:03:30.165Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/9b/9715af8ea932d3ca9960e6da7c15ea0d54e4b2a42c9ab00f632b392fad16/cloakbrowser-0.8.1-py3-none-any.whl", hash = "sha256:b17aa19ed3ac99f0071ae19878422d21888f4617892bcd3b81169fc98ebcc383", size = 141685, upload-time = "2026-12-14T07:29:07.71Z" },
 ]
 
 [package.optional-dependencies]
@@ -1325,7 +1325,7 @@ requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
     { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.78.0" },
-    { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.7.3" },
+    { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.8.1" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "curl-cffi", specifier = "==0.17.1" },
     { name = "h11", specifier = "==0.16.0" },

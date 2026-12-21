@@ -398,16 +398,13 @@ same machine on every launch.
 
 ## Window size and display
 
-The browser renders into a headed window on the container's X display. By default it launches at a
-default screen size of `1920x980`, which the page is laid out for and which may be larger than the
-display the window is shown on. `PROWL_WINDOW_SIZE` sets the launch size explicitly as
+The browser opens a window on the container's X display. Its default launch size is `1920x980`,
+which may be larger than the display. `PROWL_WINDOW_SIZE` sets the launch size explicitly as
 `WIDTHxHEIGHT`, for example `1600x900`.
 
-The configured size is not only the window. The page viewport and the screen size the page reports
-are set to the same value, so the window, the viewport, and the reported screen agree, and a page
-lays out at the size that is actually shown instead of wider than the window it is rendered in.
-That alignment is the whole effect: it makes the sizes agree rather than disguising any of them,
-and it is not an anti-fingerprinting measure. Leaving it unset keeps the default size.
+The configured size sets the initial window and reported screen size. With CloakBrowser, the page
+viewport follows the space available inside the window and can be smaller. Clearcote also uses the
+configured dimensions for its page viewport. Leaving the setting unset keeps the default size.
 
 The window is always placed at the origin, so the window manager fits it to the screen rather than
 Chromium restoring a placement saved for a larger display, which would leave the window's right and

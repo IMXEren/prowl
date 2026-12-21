@@ -123,12 +123,12 @@ async def launch_persistent_context(  # noqa: PLR0913 - mirrors the engine launc
     color_scheme: Literal["light", "dark", "no-preference"] | None = None,
 ) -> PWBrowserCtx:
     """Launch CloakBrowser with a persistent profile."""
+    del viewport  # CloakBrowser follows the window.
     _configure_sdk()
     context = await cloakbrowser.launch_persistent_context_async(
         user_data_dir=user_data_dir,
         headless=headless,
         args=args,
-        viewport=viewport,
         locale=locale,
         geoip=geoip,
         humanize=humanize,

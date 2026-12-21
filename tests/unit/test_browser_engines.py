@@ -137,6 +137,31 @@ class CloakBrowserBinaryTests(TestCase):
 
 
 class CloakBrowserEngineTests(IsolatedAsyncioTestCase):
+    async def test_launch_leaves_viewport_to_the_browser(self) -> None:
+        args = ["--window-size=1000,700"]
+        with (
+            patch.object(cloakbrowser_engine, "_configure_sdk"),
+            patch.object(cloakbrowser_engine.cloakbrowser, "launch_persistent_context_async") as launch,
+        ):
+            await cloakbrowser_engine.launch_persistent_context(
+                user_data_dir="profile",
+                headless=False,
+                args=args,
+                viewport={"width": 1000, "height": 700},
+                locale="en-US",
+                geoip=False,
+                humanize=False,
+            )
+        launch.assert_awaited_once_with(
+            user_data_dir="profile",
+            headless=False,
+            args=args,
+            locale="en-US",
+            geoip=False,
+            humanize=False,
+            color_scheme=None,
+        )
+
     async def test_humanize_context_uses_the_launch_preset(self) -> None:
         context = MagicMock()
         with patch.object(cloakbrowser_engine, "patch_context_async") as patch_context:
