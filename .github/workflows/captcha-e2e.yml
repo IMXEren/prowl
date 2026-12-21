@@ -22,7 +22,7 @@ jobs:
         with:
           ref: dev
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv python install 3.12
