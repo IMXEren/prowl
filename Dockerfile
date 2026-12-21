@@ -38,7 +38,7 @@ ENV PROWL_BROWSER_ENGINE=${PROWL_BROWSER_ENGINE} \
     PROWL_PROFILE_ARCHIVE=/state/browser-profile.zip \
     PIP_NO_CACHE_DIR=1
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 ENV PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
