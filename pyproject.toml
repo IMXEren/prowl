@@ -19,7 +19,7 @@ dependencies = [
     "pycryptodome==4.6.0",
     "aiohttp==3.14.5",
     "h11==0.16.0",
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
 
 ]
 
