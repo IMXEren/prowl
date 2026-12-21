@@ -1,3 +1,9 @@
+## [2.0.0-dev.23](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.22...v2.0.0-dev.23) (2026-12-21)
+
+### Dependencies
+
+* **deps:** bump cryptography from 50.0.2 to 51.0.1 ([6c6f7d3](https://github.com/IMXEren/prowl/commit/6c6f7d3afb78a8843aecb2cc0320677165ecbeb1))
+
 ## [2.0.0-dev.22](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.21...v2.0.0-dev.22) (2026-12-21)
 
 ### Dependencies
