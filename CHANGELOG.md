@@ -1,3 +1,18 @@
+## [2.0.0-dev.26](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.25...v2.0.0-dev.26) (2026-12-21)
+
+### Bug Fixes
+
+* **docker:** install libatomic for the Playwright driver ([55e3b7d](https://github.com/IMXEren/prowl/commit/55e3b7dc70302037e27b5fc9bb524d01ce7570f3))
+
+### Dependencies
+
+* **deps:** bump clearcote to 0.78.0 ([556429f](https://github.com/IMXEren/prowl/commit/556429fa0b1ae6457e2f7c1cce8065f7b4ec14b4))
+* **deps:** bump CloakBrowser to 0.8.1 ([6757aa5](https://github.com/IMXEren/prowl/commit/6757aa55f89829bda89490aa21527ee5a9ad991b))
+* **deps:** bump curl-cffi to 0.17.1 ([de3e7f1](https://github.com/IMXEren/prowl/commit/de3e7f14ec575982dd364c63c0137a869c73ba44))
+* **deps:** bump ruff to 0.17.8 ([cdecfb4](https://github.com/IMXEren/prowl/commit/cdecfb4f38b18dc2f90b737f2d0fea1aa8a0872b))
+* **deps:** bump the Docker uv image to 0.14.0 ([00c2a0c](https://github.com/IMXEren/prowl/commit/00c2a0c5c17081490a42c3d79f825752669e9465))
+* **deps:** bump turbohtml to 1.17.5 ([813d0d8](https://github.com/IMXEren/prowl/commit/813d0d837e92d6cde82d97b985a8189e4e369b85))
+
 ## [2.0.0-dev.25](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.24...v2.0.0-dev.25) (2026-12-21)
 
 ### Dependencies
