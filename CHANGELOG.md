@@ -1,3 +1,9 @@
+## [2.0.0-dev.22](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.21...v2.0.0-dev.22) (2026-12-21)
+
+### Dependencies
+
+* **deps:** bump loguru from 0.7.3 to 0.8.0 ([aa8dd5f](https://github.com/IMXEren/prowl/commit/aa8dd5f117fb14eacb6e333f0151207ccc031a0d))
+
 ## [2.0.0-dev.21](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.20...v2.0.0-dev.21) (2026-12-21)
 
 ### Dependencies
