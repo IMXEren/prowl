@@ -1,3 +1,9 @@
+## [2.0.0-dev.24](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.23...v2.0.0-dev.24) (2026-12-21)
+
+### Dependencies
+
+* **deps:** bump pycryptodome from 4.6.0 to 4.8.0 ([5ccb66e](https://github.com/IMXEren/prowl/commit/5ccb66e9fd5259794103b9b6c4a188e35824bcd1))
+
 ## [2.0.0-dev.23](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.22...v2.0.0-dev.23) (2026-12-21)
 
 ### Dependencies
