@@ -1,3 +1,9 @@
+## [2.0.0-dev.28](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.27...v2.0.0-dev.28) (2026-12-22)
+
+### Bug Fixes
+
+* **browser:** accept cookies for tabs in the shared profile ([96917d5](https://github.com/IMXEren/prowl/commit/96917d58f3cf62002cdac22475f44cadcb090fa3))
+
 ## [2.0.0-dev.27](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.26...v2.0.0-dev.27) (2026-12-22)
 
 ### Bug Fixes
