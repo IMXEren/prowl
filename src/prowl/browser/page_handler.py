@@ -563,7 +563,7 @@ class PageHandler:
             else:
                 logger.error(f"Response failed with possible status code: {self.status_code}")
 
-    async def _on_request(self: Self, event: dict[str, Any]) -> None:
+    async def _on_request(self: Self, event: dict[str, Any]) -> None:  # noqa: C901
         """Intercepts requests using CDP for the page."""
         params = event["params"]
         _params = {"requestId": params["requestId"]}
@@ -573,17 +573,23 @@ class PageHandler:
             return
 
         url = params["request"]["url"]
+        if error_reason := params.get("responseErrorReason"):
+            await self._on_request_failed(_params["requestId"], url, error_reason)
+            return
+
         status_code = params.get("responseStatusCode")
         self.user_agent = params["request"]["headers"]["User-Agent"]
         if _are_urls_equal(url, (self.cf_encountered_on_url or self.redirected_url or self.url)):
             self.status_code = status_code
             self.response_headers = _generate_headers(params.get("responseHeaders", []))
         logger.debug(f"Status code: {status_code} -> Page: {url}")
+        server_error = str(status_code).startswith("5")
         if (
             _are_urls_equal(url, self.url)
             and self.cf_encountered
             and not str(status_code).startswith("2")
             and status_code != self.NOT_FOUND_STATUS_CODE
+            and not server_error
         ):
             self.cf_encountered = False
             logger.debug("CF re-encounter; Box appeared again")
@@ -616,13 +622,18 @@ class PageHandler:
             raise RuntimeError(e)
 
         await self.tab.continue_request(_params["requestId"])
+        response_body = dict(body)
+        # A challenge may also use a 5xx, so only its content tells it from a site that is down.
+        server_failed = server_error and not _is_challenge_response(params.get("responseHeaders", []), response_body)
+        if server_error and not server_failed and _are_urls_equal(url, self.url):
+            self.cf_encountered = False
         if not self.cf_encountered:
-            await self._check_cf_encounter(url, dict(body))
+            await self._check_cf_encounter(url, response_body)
 
         _status_code = str(params["responseStatusCode"])
         if (
             _are_urls_equal(url, self.redirected_url or self.url)
-            and (_status_code.startswith("2") or _status_code == str(self.NOT_FOUND_STATUS_CODE))
+            and (_status_code.startswith("2") or _status_code == str(self.NOT_FOUND_STATUS_CODE) or server_failed)
         ) or (_are_urls_equal(url, self.cf_encountered_on_url) and _status_code.startswith("2")):
             await self._remove_network_listeners()
             self.status_code = status_code
@@ -631,6 +642,13 @@ class PageHandler:
             self._loaded.set()
 
         return
+
+    async def _on_request_failed(self, request_id: str, url: str, reason: str) -> None:
+        """Let the browser show its own error page, and end the load when the page itself failed."""
+        await self.tab.continue_request(request_id)
+        if reason != "Aborted" and _are_urls_equal(url, self.redirected_url or self.url):
+            logger.debug(f"Request failed: {reason} -> Page: {url}")
+            self._loaded.set()
 
     async def _add_network_listeners(self: Self) -> None:
         """Add network listeners to the browser session."""
@@ -1113,3 +1131,17 @@ def _clear_stored_cookies() -> None:
 
 
 atexit.register(_clear_stored_cookies)
+
+
+def _is_challenge_response(headers: list[dict[str, str]], body: dict[str, Any]) -> bool:
+    """Identify a challenge by its explicit response header or interstitial title."""
+    if _generate_headers(headers).get("cf-mitigated", "").lower() == "challenge":
+        return True
+    try:
+        content = body["body"]
+        if body["base64Encoded"]:
+            content = base64.b64decode(content).decode()
+        title = tb_parse(content).select_one("title")
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(title and title.text.startswith("Just a moment"))
