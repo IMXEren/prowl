@@ -1,3 +1,13 @@
+## [2.0.0-dev.27](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.26...v2.0.0-dev.27) (2026-12-22)
+
+### Bug Fixes
+
+* **browser:** stop waiting for pages that are down or unreachable ([cd40d77](https://github.com/IMXEren/prowl/commit/cd40d776ee56f76e22effba9bb69b4da48fbf75e))
+
+### New Features
+
+* **service:** open interactive tabs without waiting for the page ([20f3119](https://github.com/IMXEren/prowl/commit/20f31194ce4e53fdf64d71ebeb1ffa23fd112b21))
+
 ## [2.0.0-dev.26](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.25...v2.0.0-dev.26) (2026-12-21)
 
 ### Bug Fixes
