@@ -1,3 +1,9 @@
+## [2.0.0-dev.29](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.28...v2.0.0-dev.29) (2026-12-22)
+
+### New Features
+
+* **service:** close the main browser when it is idle ([b7216d5](https://github.com/IMXEren/prowl/commit/b7216d5658b7893f12c300d5ccbec6ba565b92da))
+
 ## [2.0.0-dev.28](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.27...v2.0.0-dev.28) (2026-12-22)
 
 ### Bug Fixes
