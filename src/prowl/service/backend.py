@@ -62,7 +62,7 @@ from prowl.service.protocol import AUTO_MODE, BROWSER_MODE, HTTP_MODE, Execution
 from prowl.service.sessions import ISOLATED_MODE, SHARED_MODE, SessionInfo, SessionMode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 
     from playwright._impl._api_structures import SetCookieParam
     from playwright.async_api import Page
@@ -78,6 +78,10 @@ _COOKIE_FIELDS = ("name", "value", "domain", "path", "expires", "secure", "httpO
 
 #: Environment variable holding how long an interactive tab may sit untouched.
 INTERACTIVE_IDLE_SECONDS_ENV: Final[str] = "PROWL_INTERACTIVE_IDLE_SECONDS"
+
+#: Seconds without work after which the main browser is closed. Zero keeps it running.
+BROWSER_IDLE_SECONDS_ENV: Final[str] = "PROWL_BROWSER_IDLE_SECONDS"
+DEFAULT_BROWSER_IDLE_SECONDS: Final[float] = 0.0
 
 #: Whether a caller may take over the least recently used interactive tab. On by default, so a
 #: caller that loses track of its tabs cannot starve the fetch path the app's own challenge solving
@@ -290,6 +294,18 @@ class _IsolatedSession:
         return self.owner, self.require_context()
 
 
+def _uses_browser[**P, T](method: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
+    """Run a :class:`BrowserBackend` operation inside :meth:`BrowserBackend.using_browser`."""
+
+    @functools.wraps(method)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        backend = cast("BrowserBackend", args[0])
+        async with backend.using_browser():
+            return await method(*args, **kwargs)
+
+    return wrapper
+
+
 @runtime_checkable
 class Backend(Protocol):
     """The browser operations the service depends on."""
@@ -345,6 +361,7 @@ class BrowserBackend:
         egress_idle_seconds: float = DEFAULT_EGRESS_IDLE_SECONDS,
         egress_boundary: EgressBoundary = EgressBoundary.PROCESS,
         interactive_idle_seconds: float = DEFAULT_INTERACTIVE_IDLE_SECONDS,
+        browser_idle_seconds: float = DEFAULT_BROWSER_IDLE_SECONDS,
         steal_least_recent: bool | None = None,
         max_concurrency: int = 0,
         metrics: Metrics | None = None,
@@ -369,6 +386,12 @@ class BrowserBackend:
             state_store=state_store,
         )
         self._interactive_idle_seconds = max(0.0, float(interactive_idle_seconds))
+        self._browser_idle_seconds = max(0.0, float(browser_idle_seconds))
+        self._browser_users = 0
+        self._browser_idle_lock = asyncio.Lock()
+        self._browser_idle_task: asyncio.Task[None] | None = None
+        #: Session cookies of an idled-out main browser. Its profile only keeps cookies that expire.
+        self._idle_cookies: list[Any] = []
         if steal_least_recent is None:
             self._steal_least_recent_enabled = _default_steal_least_recent()
         else:
@@ -438,6 +461,65 @@ class BrowserBackend:
                 with contextlib.suppress(Exception):
                     await self._close_vision()
             raise
+        self._schedule_browser_idle()
+
+    @contextlib.asynccontextmanager
+    async def using_browser(self) -> AsyncIterator[None]:
+        """Keep the main browser open for one operation, waiting out an idle close first."""
+        async with self._browser_idle_lock:
+            self._cancel_browser_idle()
+            await self._restore_idle_cookies()
+            self._browser_users += 1
+        try:
+            yield
+        finally:
+            self._browser_users -= 1
+            self._schedule_browser_idle()
+
+    async def _restore_idle_cookies(self) -> None:
+        """Start an idled-out main browser with the session cookies it held when it was closed."""
+        if not self._idle_cookies:
+            return
+        await Browser.start()
+        handle = await Browser.get_context(None)
+        try:
+            await handle.context.add_cookies(self._idle_cookies)
+        except PlaywrightError as exc:
+            logger.warning(f"Failed to restore the main browser's session cookies: {type(exc).__name__}")
+        self._idle_cookies = []
+
+    def _schedule_browser_idle(self) -> None:
+        if self._browser_idle_seconds > 0 and not self._browser_users:
+            self._cancel_browser_idle()
+            self._browser_idle_task = asyncio.create_task(self._close_browser_when_idle())
+
+    def _cancel_browser_idle(self) -> None:
+        if self._browser_idle_task is not None:
+            self._browser_idle_task.cancel()
+            self._browser_idle_task = None
+
+    async def _close_browser_when_idle(self) -> None:
+        """Close the main browser once nothing lives in it. The next operation starts it again.
+
+        The close runs under the idle lock, which every operation takes before it cancels this
+        task, so a close that has begun is never interrupted.
+        """
+        while True:
+            await asyncio.sleep(self._browser_idle_seconds)
+            async with self._browser_idle_lock:
+                named = self._egress_boundary is EgressBoundary.CONTEXT and self._pool.live_names()
+                if self._tabs or self._isolated or named:
+                    continue
+                logger.debug("Idling out the main browser.")
+                try:
+                    handle = await Browser.get_context(None)
+                    cookies = await handle.context.cookies()
+                    await self._http.close_contexts()
+                    await Browser.shutdown()
+                    self._idle_cookies = [cookie for cookie in cookies if cookie.get("expires", -1) == -1]
+                except Exception as exc:  # noqa: BLE001 - the next start retires what a failed close left
+                    logger.warning(f"Failed to idle the main browser out: {type(exc).__name__}")
+                return
 
     def render_metrics(self) -> str:
         """Combine default and named-owner resource snapshots with existing request metrics."""
@@ -666,6 +748,7 @@ class BrowserBackend:
             closed.extend(await self.close_interactive(key))
         return closed
 
+    @_uses_browser
     async def fetch(self, session_id: str | None, request: FetchRequest) -> FetchResult:
         """Execute a request and close its request-scoped resources on every path.
 
@@ -993,6 +1076,7 @@ class BrowserBackend:
         finally:
             self.metrics.browser_acquire_seconds.observe(time.perf_counter() - start)
 
+    @_uses_browser
     async def open_interactive(self, request: InteractiveRequest) -> InteractiveOpenResult:  # noqa: PLR0915
         """Open a tab on the egress's browser and leave it there for a person to drive.
 
@@ -1095,6 +1179,7 @@ class BrowserBackend:
         finally:
             entry.load_task = None
 
+    @_uses_browser
     async def reserve_tab(self, egress: str = DEFAULT_EGRESS_NAME) -> tuple[str, str]:
         """Reserve a blank page and its egress claim before the caller navigates."""
         owner = await self._owner_for(egress)
@@ -1277,6 +1362,7 @@ class BrowserBackend:
             tabs.append(entry.tab)
         return tabs
 
+    @_uses_browser
     async def list_cookies(self, query: CookieQuery) -> list[dict[str, Any]]:
         """Return the cookies held by the browser profile of the query's egress.
 
@@ -1408,6 +1494,13 @@ class BrowserBackend:
             )
 
     async def aclose(self) -> None:
+        """Close everything once no idle close is running."""
+        async with self._browser_idle_lock:
+            self._browser_idle_seconds = 0.0
+            self._cancel_browser_idle()
+            await self._close_all()
+
+    async def _close_all(self) -> None:
         """Close every interactive tab and isolated context, then shut every browser down.
 
         Every session is closed through :meth:`close_session`, so ownership and the egress claim

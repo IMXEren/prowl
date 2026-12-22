@@ -185,6 +185,11 @@ reported without echoing a URL. A named egress starts on first use and is retire
 its browser; in context mode it closes its context and loopback bridge. A logical session
 is bound to the egress of its first use. A request naming another egress for that session fails.
 
+The main browser keeps running by default. Set `PROWL_BROWSER_IDLE_SECONDS` to close it after
+that many seconds without work, which frees most of the memory Prowl uses. Open interactive tabs,
+isolated sessions and, in context mode, live named egresses keep it open. The next request starts
+it again with the same profile.
+
 Authenticated HTTP(S) and SOCKS5 upstream credentials remain in the service process memory.
 The loopback bridge authenticates upstream and tunnels HTTPS without intercepting TLS or
 changing browser trust. It binds only to `127.0.0.1`, closes with its owning egress, and

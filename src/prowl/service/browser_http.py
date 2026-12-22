@@ -335,6 +335,10 @@ class BrowserHttpClients:
         for target in list(self._listeners):
             self._forget_target(target)
         await self._drain_tasks()
+        await self.close_contexts()
+
+    async def close_contexts(self) -> None:
+        """Close every owned HTTP session, staying usable for the contexts of a later browser."""
         failures: list[BaseException] = []
         for context in list(self._states):
             try:

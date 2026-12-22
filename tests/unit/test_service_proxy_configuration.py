@@ -138,7 +138,9 @@ class ForwardProxyConfigTests(TestCase):
 
     def test_defaults_and_appended_field_order(self) -> None:
         names = [f.name for f in dataclasses.fields(ServiceConfig)]
-        self.assertEqual(names[-4:], ["forward_proxy_port", "proxy_ca_cert", "proxy_ca_key", "cdp_token"])
+        self.assertEqual(
+            names[-5:], ["forward_proxy_port", "proxy_ca_cert", "proxy_ca_key", "cdp_token", "browser_idle_seconds"]
+        )
         config = ServiceConfig()
         self.assertIsNone(config.forward_proxy_port)
         self.assertIsNone(config.proxy_ca_cert)

@@ -417,6 +417,12 @@ class InteractiveConfigTests(TestCase):
         with patch.dict(os.environ, {"PROWL_INTERACTIVE_IDLE_SECONDS": "-9"}, clear=True):
             self.assertEqual(ServiceConfig.from_env().interactive_idle_seconds, 0.0)
 
+    def test_browser_idle_delay_is_read(self) -> None:
+        with patch.dict(os.environ, {"PROWL_BROWSER_IDLE_SECONDS": "600"}, clear=True):
+            self.assertEqual(ServiceConfig.from_env().browser_idle_seconds, 600.0)
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(ServiceConfig.from_env().browser_idle_seconds, 0.0)
+
     def test_a_non_numeric_idle_delay_is_rejected(self) -> None:
         with (
             patch.dict(os.environ, {"PROWL_INTERACTIVE_IDLE_SECONDS": "later"}, clear=True),
@@ -527,6 +533,8 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
         created: list[str] | None = None,
         shutdown_log: list[str] | None = None,
         max_concurrency: int = 0,
+        browser_idle_seconds: float = 0.0,
+        default_log: list[str] | None = None,
         steal_least_recent: bool = False,
         start_error: BaseException | None = None,
         create_error: BaseException | None = None,
@@ -579,6 +587,7 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
             egresses={"decodo": _EGRESS_URL},
             egress_idle_seconds=egress_idle_seconds,
             interactive_idle_seconds=idle_seconds,
+            browser_idle_seconds=browser_idle_seconds,
             steal_least_recent=steal_least_recent,
             max_concurrency=max_concurrency,
         )
@@ -588,9 +597,23 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
 
             _lifecycle = SimpleNamespace(cdp_port=9222)
 
+            context = SimpleNamespace(
+                cookies=AsyncMock(return_value=[{"name": "session", "expires": -1}, {"name": "kept", "expires": 9e9}]),
+                add_cookies=AsyncMock(),
+            )
+
+            @classmethod
+            async def get_context(cls, _session_id: str | None) -> Any:
+                return cls
+
+            @classmethod
+            def configure(cls, config: BrowserConfig) -> None:
+                """No-op."""
+
             @classmethod
             async def start(cls) -> None:
-                """No-op."""
+                if default_log is not None:
+                    default_log.append("start")
 
             @classmethod
             async def create(cls) -> StubGroup:
@@ -600,7 +623,8 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
 
             @classmethod
             async def shutdown(cls) -> None:
-                """No-op."""
+                if default_log is not None:
+                    default_log.append("shutdown")
 
         patcher = patch("prowl.browser.proxy.egress.create_egress_browser", side_effect=_create_browser)
         patcher.start()
@@ -609,6 +633,55 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
         default_patcher.start()
         self.addCleanup(default_patcher.stop)
         return backend, groups
+
+    async def test_the_main_browser_closes_when_idle_and_starts_again(self) -> None:
+        from prowl.service import backend as backend_module  # noqa: PLC0415
+        from prowl.service.backend import FetchRequest  # noqa: PLC0415
+
+        log: list[str] = []
+        backend, _groups = self._backend(browser_idle_seconds=0.01, default_log=log)
+        await backend.start()
+        await asyncio.sleep(0.05)
+        self.assertEqual(log, ["start", "shutdown"])
+        with patch.object(backend_module, "resolve_page_handler", lambda _group, _url: _StubSite()):
+            await backend.fetch(None, FetchRequest(mode="browser", url="https://example.com/"))
+        await asyncio.sleep(0.05)
+        self.assertEqual(log[:2], ["start", "shutdown"])
+        self.assertEqual(log.count("shutdown"), 2)
+        backend_module.Browser.context.add_cookies.assert_awaited_once_with([{"name": "session", "expires": -1}])
+        await backend.aclose()
+
+    async def test_an_open_tab_keeps_the_main_browser_running(self) -> None:
+        from prowl.service import backend as backend_module  # noqa: PLC0415
+        from prowl.service.backend import InteractiveRequest  # noqa: PLC0415
+
+        log: list[str] = []
+        backend, _groups = self._backend(browser_idle_seconds=0.01, default_log=log)
+        with patch.object(backend_module, "resolve_page_handler", lambda _group, _url: _StubSite()):
+            tab = (await backend.open_interactive(InteractiveRequest(url="https://example.com/"))).tab
+        await asyncio.sleep(0.05)
+        self.assertNotIn("shutdown", log)
+        await backend.close_interactive(tab.tab_id)
+        await asyncio.sleep(0.05)
+        self.assertEqual(log.count("shutdown"), 1)
+        await backend.aclose()
+
+    async def test_a_running_operation_keeps_the_main_browser_running(self) -> None:
+        log: list[str] = []
+        backend, _groups = self._backend(browser_idle_seconds=0.01, default_log=log)
+        await backend.start()
+        async with backend.using_browser():
+            await asyncio.sleep(0.05)
+            self.assertNotIn("shutdown", log)
+        await backend.aclose()
+
+    async def test_the_main_browser_keeps_running_by_default(self) -> None:
+        log: list[str] = []
+        backend, _groups = self._backend(default_log=log)
+        await backend.start()
+        await asyncio.sleep(0.05)
+        self.assertEqual(log, ["start"])
+        await backend.aclose()
 
     async def test_open_returns_the_page_title_and_leaves_the_group_open(self) -> None:
         from prowl.service import backend as backend_module  # noqa: PLC0415

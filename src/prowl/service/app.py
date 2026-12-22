@@ -61,6 +61,8 @@ from prowl.browser.solvers.vision.config import (
     parse_vision_vlm_enabled,
 )
 from prowl.service.backend import (
+    BROWSER_IDLE_SECONDS_ENV,
+    DEFAULT_BROWSER_IDLE_SECONDS,
     DEFAULT_INTERACTIVE_IDLE_SECONDS,
     DEFAULT_STEAL_LEAST_RECENT,
     INTERACTIVE_IDLE_SECONDS_ENV,
@@ -186,6 +188,21 @@ def _interactive_idle_seconds() -> float:
         return max(0.0, float(raw))
     except ValueError as exc:
         msg = f"{INTERACTIVE_IDLE_SECONDS_ENV} must be a number of seconds, got {raw!r}"
+        raise ValueError(msg) from exc
+
+
+def _browser_idle_seconds() -> float:
+    """Return how long the main browser may stay idle, zero to keep it running.
+
+    :raises ValueError: when the value is not a number.
+    """
+    raw = os.environ.get(BROWSER_IDLE_SECONDS_ENV, "").strip()
+    if not raw:
+        return DEFAULT_BROWSER_IDLE_SECONDS
+    try:
+        return max(0.0, float(raw))
+    except ValueError as exc:
+        msg = f"{BROWSER_IDLE_SECONDS_ENV} must be a number of seconds, got {raw!r}"
         raise ValueError(msg) from exc
 
 
@@ -319,6 +336,8 @@ class ServiceConfig:
         if self.vision_enabled:
             build_vision_settings(vlm=vlm)
 
+    browser_idle_seconds: float = DEFAULT_BROWSER_IDLE_SECONDS
+
     @classmethod
     def from_env(cls) -> ServiceConfig:
         """Build configuration from environment variables.
@@ -370,6 +389,7 @@ class ServiceConfig:
             egress_idle_seconds=_egress_idle_seconds(),
             egress_boundary=parse_egress_boundary(os.environ.get(EGRESS_BOUNDARY_ENV, EgressBoundary.PROCESS)),
             interactive_idle_seconds=_interactive_idle_seconds(),
+            browser_idle_seconds=_browser_idle_seconds(),
             steal_least_recent=_steal_least_recent(),
             profile_dir=default_profile_dir(),
             profile_archive=default_profile_archive(),
@@ -981,6 +1001,7 @@ def run_server(config: ServiceConfig | None = None, backend: Backend | None = No
         egress_idle_seconds=resolved.egress_idle_seconds,
         egress_boundary=resolved.egress_boundary,
         interactive_idle_seconds=resolved.interactive_idle_seconds,
+        browser_idle_seconds=resolved.browser_idle_seconds,
         steal_least_recent=resolved.steal_least_recent,
         max_concurrency=resolved.max_concurrency,
         state_store=(
