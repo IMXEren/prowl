@@ -12,6 +12,7 @@ from loguru import logger
 from playwright.async_api import async_playwright
 from pydoll.browser import Chrome
 from pydoll.browser.tab import Tab as PDTab
+from pydoll.commands.network_commands import NetworkCommands
 
 from prowl.browser.driver.contexts import (
     BrowserContextHandle,
@@ -30,11 +31,23 @@ if TYPE_CHECKING:
     from playwright.async_api import Page as PWPage
     from playwright.async_api import Playwright, StorageState
     from pydoll.browser.options import ChromiumOptions
+    from pydoll.protocol.network.types import CookieParam
 
     from prowl.browser.browser import TabGroup
 
     #: Handler a context calls for an involuntary popup page.
     PopupHandler = Callable[[PWPage], Coroutine[None, None, None] | None]
+
+
+class _PageTab(PDTab):
+    """A PyDoll tab that sets cookies through its own page.
+
+    PyDoll names the browser context instead, and Chrome rejects the id of the persistent one.
+    ``Storage.setCookies`` without an id is no alternative: it always writes to the persistent one.
+    """
+
+    async def set_cookies(self, cookies: list[CookieParam]) -> None:
+        await self._execute_command(NetworkCommands.set_cookies(cookies))
 
 
 @dataclass(frozen=True, slots=True)
@@ -449,7 +462,7 @@ class BrowserRuntimeState:
         if self.shared_pd is None:
             msg = "Browser is not running - call Browser.start() first."
             raise BrowserError(msg)
-        tab = PDTab(
+        tab = _PageTab(
             self.shared_pd,
             **self.shared_pd._get_tab_kwargs(target_id, browser_context_id=browser_context_id),  # noqa: SLF001
         )

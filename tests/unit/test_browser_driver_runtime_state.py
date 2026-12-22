@@ -5,13 +5,13 @@ from __future__ import annotations
 import ast
 import asyncio
 from pathlib import Path
-from unittest import TestCase
-from unittest.mock import MagicMock
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from playwright.async_api import Page
 
 from prowl.browser.browser import TabGroup
-from prowl.browser.driver.runtime import BrowserRuntimeState
+from prowl.browser.driver.runtime import BrowserRuntimeState, _PageTab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -67,3 +67,15 @@ class BrowserRuntimeStateTests(TestCase):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
             self.assertTrue({"Protocol", "ABC", "abstractmethod", "Adapter", "VTable"}.isdisjoint(names))
+
+
+class PageTabCookieTests(IsolatedAsyncioTestCase):
+    async def test_cookies_are_set_without_naming_the_browser_context(self) -> None:
+        tab = object.__new__(_PageTab)
+        tab._browser_context_id = "persistent"
+        execute = AsyncMock()
+        with patch.object(_PageTab, "_execute_command", execute):
+            await tab.set_cookies([{"name": "login", "value": "1", "domain": "site.test"}])
+        command = execute.await_args.args[0]
+        self.assertEqual(command["method"], "Network.setCookies")
+        self.assertNotIn("browserContextId", command["params"])
