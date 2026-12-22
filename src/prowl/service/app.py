@@ -724,6 +724,7 @@ class Service:
                 timeout_seconds=command.timeout_seconds,
                 cookies=command.cookies,
                 new_tab=command.new_tab,
+                wait=command.wait,
                 egress=egress,
                 session_id=command.session,
                 session_mode=info.mode if info is not None else SHARED_MODE,

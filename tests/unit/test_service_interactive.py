@@ -162,6 +162,13 @@ class BrowserCommandParsingTests(TestCase):
         self.assertEqual(command.timeout_ms, DEFAULT_TIMEOUT_MS)
         self.assertIsNone(command.session)
         self.assertIsNone(command.proxy)
+        self.assertTrue(command.wait)
+
+    def test_open_rejects_non_boolean_wait(self) -> None:
+        from prowl.service.protocol import ProtocolError, parse_request  # noqa: PLC0415
+
+        with self.assertRaises(ProtocolError):
+            parse_request({"cmd": "browser.open", "url": "https://example.com/", "wait": "false"})
 
     def test_open_requires_a_url(self) -> None:
         from prowl.service.protocol import ProtocolError, parse_request  # noqa: PLC0415
@@ -453,9 +460,11 @@ class StubGroup:
     class _Tab:
         def __init__(self) -> None:
             self.native_handler_calls = 0
+            self.cookies: Any = None
 
         async def set_cookies(self, cookies: Any) -> None:
             """Accept cookies, as the real tab does."""
+            self.cookies = cookies
 
         async def handle_cloudflare_turnstile(self, *, time_to_wait_captcha: float) -> None:
             self.native_handler_calls += 1
@@ -791,6 +800,81 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
         await asyncio.sleep(0.1)
         self.assertEqual(shutdown_log, ["decodo"])
         await backend.aclose()
+
+    async def test_wait_false_returns_before_load_and_closing_cancels_load(self) -> None:
+        from prowl.service import backend as backend_module  # noqa: PLC0415
+        from prowl.service.backend import InteractiveRequest  # noqa: PLC0415
+
+        entered = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        class GatedSite:
+            async def get(self, url: str, timeout: int, **_kwargs: Any) -> Any:
+                entered.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    cancelled.set()
+
+        backend, groups = self._backend()
+        with patch.object(backend_module, "resolve_page_handler", lambda _group, _url: GatedSite()):
+            result = await backend.open_interactive(
+                InteractiveRequest(url="https://example.com/", wait=False, cookies=[{"name": "a", "value": "b"}]),
+            )
+            await asyncio.wait_for(entered.wait(), 1)
+            self.assertIsNone(result.tab.status_code)
+            self.assertEqual(await backend.close_interactive(result.tab.tab_id), [result.tab.tab_id])
+        self.assertTrue(cancelled.is_set())
+        self.assertEqual(groups[0].native_tab.cookies, [{"name": "a", "value": "b"}])
+        self.assertEqual(groups[0].quit_calls, 1)
+        await backend.aclose()
+
+    async def test_wait_false_load_updates_tab(self) -> None:
+        from prowl.service import backend as backend_module  # noqa: PLC0415
+        from prowl.service.backend import InteractiveRequest  # noqa: PLC0415
+
+        entered = asyncio.Event()
+        finish = asyncio.Event()
+
+        class GatedSite:
+            async def get(self, url: str, timeout: int, **_kwargs: Any) -> Any:
+                from prowl.browser.page_handler import PageResponse  # noqa: PLC0415
+
+                entered.set()
+                await finish.wait()
+                return PageResponse(source=_PAGE, status_code=521, headers={}, url=url)
+
+        backend, groups = self._backend()
+        with patch.object(backend_module, "resolve_page_handler", lambda _group, _url: GatedSite()):
+            result = await backend.open_interactive(InteractiveRequest(url="https://example.com/", wait=False))
+            await entered.wait()
+            finish.set()
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            self.assertEqual((result.tab.title, result.tab.status_code), ("Example Domain", 521))
+        await backend.aclose()
+        self.assertEqual(groups[0].quit_calls, 1)
+
+    async def test_wait_false_keeps_the_tab_open_when_the_load_fails(self) -> None:
+        from prowl.service import backend as backend_module  # noqa: PLC0415
+        from prowl.service.backend import InteractiveRequest  # noqa: PLC0415
+
+        failed = asyncio.Event()
+
+        class FailingSite:
+            async def get(self, url: str, timeout: int, **_kwargs: Any) -> Any:
+                failed.set()
+                raise TimeoutError
+
+        backend, groups = self._backend()
+        with patch.object(backend_module, "resolve_page_handler", lambda _group, _url: FailingSite()):
+            result = await backend.open_interactive(InteractiveRequest(url="https://example.com/", wait=False))
+            await failed.wait()
+            await asyncio.sleep(0)
+        self.assertEqual([tab.tab_id for tab in await backend.list_interactive()], [result.tab.tab_id])
+        self.assertEqual(groups[0].quit_calls, 0)
+        await backend.aclose()
+        self.assertEqual(groups[0].quit_calls, 1)
 
     async def test_closing_everything_releases_the_egress(self) -> None:
         from prowl.service import backend as backend_module  # noqa: PLC0415

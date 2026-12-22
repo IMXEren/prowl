@@ -207,7 +207,7 @@ correlates service logs; inbound values are ignored. Response JSON is unchanged.
 | `sessions.create` | optional `session` name, optional `session_ttl_minutes`, optional `sessionMode` (`shared` or `isolated`), optional `proxy` |
 | `sessions.list` | none |
 | `sessions.destroy` | `session` |
-| `browser.open` | `url`, optional `maxTimeout`, `session`, optional `sessionMode`, `cookies` (installed before the navigation), optional `newTab` (a second tab for a url already open), `proxy` |
+| `browser.open` | `url`, optional `maxTimeout`, `session`, optional `sessionMode`, `cookies` (installed before the navigation), optional `newTab` (a second tab for a url already open), optional `wait` (defaults to `true`), `proxy` |
 | `browser.close` | optional `tab`; without it every interactive tab is closed |
 | `browser.list` | optional `tab`; refreshing only the named tab keeps it alive |
 | `cookies.list` | optional `url` (only the cookies the browser would send there), optional `session` (read that session's own context), `proxy` |
@@ -317,8 +317,11 @@ A fetch closes its tab group when it returns, so nothing stays on screen. An int
 the other case: it is opened, navigated, and left open, so a person can watch and drive it on
 the headed browser's X display, for example over VNC.
 
-`browser.open` returns the tab's `id`, `url`, `title` and `status`. The egress is never part of
-a response, so a reply cannot disclose a proxy url.
+`browser.open` returns the tab's `id`, `url`, `title` and `status`. By default it waits for navigation and
+challenge handling to finish. Set `wait: false` to return the tab immediately while Prowl continues
+loading it in the background; `browser.list` reports the final url, title and status when the load
+finishes. A failed background load leaves the tab open. The egress is never part of a response, so
+a reply cannot disclose a proxy url.
 
 Opening a url that is already open on that egress does not open a second tab: the existing tab is
 handed back unchanged with `reused: true` and the message `Tab reused`, and only its idle

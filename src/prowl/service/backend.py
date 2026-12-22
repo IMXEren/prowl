@@ -185,6 +185,7 @@ class InteractiveRequest:
     timeout_seconds: int = 60
     cookies: list[dict[str, Any]] = field(default_factory=list)
     new_tab: bool = False
+    wait: bool = True
     egress: str = DEFAULT_EGRESS_NAME
     session_id: str | None = None
     session_mode: SessionMode = SHARED_MODE
@@ -249,6 +250,7 @@ class _LiveTab:
     session_id: str | None = None
     owns_claim: bool = True
     idle_task: asyncio.Task[None] | None = None
+    load_task: asyncio.Task[None] | None = None
     last_used: float = 0.0
     reserved: bool = False
     attached: bool = False
@@ -991,7 +993,7 @@ class BrowserBackend:
         finally:
             self.metrics.browser_acquire_seconds.observe(time.perf_counter() - start)
 
-    async def open_interactive(self, request: InteractiveRequest) -> InteractiveOpenResult:
+    async def open_interactive(self, request: InteractiveRequest) -> InteractiveOpenResult:  # noqa: PLR0915
         """Open a tab on the egress's browser and leave it there for a person to drive.
 
         The tab shares the egress's browser, and so its profile directory and profile archive,
@@ -1035,13 +1037,19 @@ class BrowserBackend:
                 tab = await group.ptab
                 await tab.set_cookies(cast("list[CookieParam]", request.cookies))
             site = resolve_page_handler(group, request.url)
-            source = await site.get(request.url, request.timeout_seconds)
+            if request.wait:
+                source = await site.get(request.url, request.timeout_seconds)
+                url = source.url or request.url
+                title = _extract_title(source.text)
+                status_code = source.status_code if isinstance(source.status_code, int) else None
+            else:
+                url, title, status_code = request.url, "", None
 
             tab = InteractiveTab(
                 tab_id="",
-                url=source.url or request.url,
-                title=_extract_title(source.text),
-                status_code=source.status_code if isinstance(source.status_code, int) else None,
+                url=url,
+                title=title,
+                status_code=status_code,
                 requested_url=request.url,
                 egress=request.egress,
             )
@@ -1052,6 +1060,8 @@ class BrowserBackend:
                 tab.tab_id = f"tab-{self._tab_counter}"
                 entry = _LiveTab(tab=tab, group=group, session_id=session_id, owns_claim=session_id is None)
                 self._tabs[tab.tab_id] = entry
+            if not request.wait:
+                self._start_interactive_load(entry, site, request)
         except BaseException as exc:
             if entry is not None:
                 async with self._tabs_lock:
@@ -1068,6 +1078,22 @@ class BrowserBackend:
         self._touch(entry)
         logger.debug(f"Interactive {entry.tab.tab_id} opened, {len(self._tabs)} open.")
         return InteractiveOpenResult(tab=entry.tab)
+
+    def _start_interactive_load(self, entry: _LiveTab, site: PageHandler, request: InteractiveRequest) -> None:
+        entry.load_task = asyncio.create_task(self._load_interactive(entry, site, request))
+
+    async def _load_interactive(self, entry: _LiveTab, site: PageHandler, request: InteractiveRequest) -> None:
+        try:
+            source = await site.get(request.url, request.timeout_seconds)
+            entry.tab.url = source.url or request.url
+            entry.tab.title = _extract_title(source.text)
+            entry.tab.status_code = source.status_code if isinstance(source.status_code, int) else None
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"Interactive navigation failed for {entry.tab.tab_id}: {type(exc).__name__}")
+        finally:
+            entry.load_task = None
 
     async def reserve_tab(self, egress: str = DEFAULT_EGRESS_NAME) -> tuple[str, str]:
         """Reserve a blank page and its egress claim before the caller navigates."""
@@ -1140,7 +1166,11 @@ class BrowserBackend:
         claim and the first close failure is raised only after the whole dead set is attempted.
         """
         async with self._tabs_lock:
-            dead_ids = [key for key, entry in self._tabs.items() if not _interactive_group_live(entry.group)]
+            dead_ids = [
+                key
+                for key, entry in self._tabs.items()
+                if entry.load_task is None and not _interactive_group_live(entry.group)
+            ]
         closed: list[str] = []
         failure: BaseException | None = None
         for tab_id in dead_ids:
@@ -1211,6 +1241,11 @@ class BrowserBackend:
         failure: Exception | None = None
         try:
             try:
+                if entry.load_task is not None and entry.load_task is not asyncio.current_task():
+                    entry.load_task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await entry.load_task
+                    entry.load_task = None
                 if entry.captcha is not None:
                     await entry.captcha.stop()
             except Exception as exc:  # noqa: BLE001 - still close the tab and release its egress

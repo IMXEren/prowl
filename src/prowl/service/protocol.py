@@ -98,7 +98,7 @@ _SESSIONS_DESTROY_FIELDS: Final[frozenset[str]] = frozenset({"cmd", "session"})
 #: whether to open a second tab for a url that is already open. The tab stays open after the
 #: command returns, so there is no field for a method or a body.
 _BROWSER_OPEN_FIELDS: Final[frozenset[str]] = frozenset(
-    {"cmd", "url", "maxTimeout", "session", "sessionMode", "cookies", "newTab", "proxy"},
+    {"cmd", "url", "maxTimeout", "session", "sessionMode", "cookies", "newTab", "wait", "proxy"},
 )
 _BROWSER_CLOSE_FIELDS: Final[frozenset[str]] = frozenset({"cmd", "tab"})
 _BROWSER_LIST_FIELDS: Final[frozenset[str]] = frozenset({"cmd", "tab"})
@@ -239,6 +239,7 @@ class BrowserOpenCommand:
     session_mode: SessionMode | None = None
     cookies: list[dict[str, Any]] = field(default_factory=list)
     new_tab: bool = False
+    wait: bool = True
     proxy: ProxySelection | None = None
 
     @property
@@ -346,6 +347,7 @@ def _parse_command(payload: dict[str, Any], cmd: str) -> Command:
             session_mode=session_mode,
             cookies=_parse_cookies(payload.get("cookies")),
             new_tab=_parse_bool(payload.get("newTab"), "newTab"),
+            wait=_parse_optional_bool(payload, "wait", default=True),
             proxy=_parse_proxy(payload.get("proxy")),
         )
     if cmd == CMD_BROWSER_CLOSE:
@@ -455,7 +457,7 @@ def _parse_bool(value: Any, field_name: str) -> bool:
     return value
 
 
-def _parse_optional_bool(payload: dict[str, Any], field_name: str) -> bool:
+def _parse_optional_bool(payload: dict[str, Any], field_name: str, *, default: bool = False) -> bool:
     """Read an optional strict boolean that defaults to ``False`` when it is omitted.
 
     An explicit ``null`` is rejected rather than read as the default, matching ``mode``.
@@ -463,7 +465,7 @@ def _parse_optional_bool(payload: dict[str, Any], field_name: str) -> bool:
     :raises ProtocolError: when a present value is not a boolean.
     """
     if field_name not in payload:
-        return False
+        return default
     if payload[field_name] is None:
         msg = f"{field_name} must be a boolean"
         raise ProtocolError(msg, http_status=400)
