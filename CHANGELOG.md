@@ -1,3 +1,14 @@
+## [2.0.0-dev.30](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.29...v2.0.0-dev.30) (2026-12-23)
+
+### Bug Fixes
+
+* **browser:** retry Cloudflare challenges for the whole fetch ([3d2f485](https://github.com/IMXEren/prowl/commit/3d2f485d2b7bfec8a692c5da3affb3b13f4da5e6))
+* **captcha:** solve full-page challenges natively on reserved tabs ([ac1c407](https://github.com/IMXEren/prowl/commit/ac1c4079cd67ffef0b6cd176b0d9a25fa279e0b9))
+
+### New Features
+
+* **service:** report unresolved challenges and Cloudflare blocks ([e89418f](https://github.com/IMXEren/prowl/commit/e89418ff55ed93a71951ed715349eff6cba9a26b))
+
 ## [2.0.0-dev.29](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.28...v2.0.0-dev.29) (2026-12-22)
 
 ### New Features
