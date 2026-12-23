@@ -11,6 +11,7 @@ from prowl.service.classification import (
     AUTH_REQUIRED,
     BROWSER_REQUIRED_CATEGORIES,
     CAPTCHA,
+    CLOUDFLARE_BLOCK,
     CLOUDFLARE_CHALLENGE,
     GEO_BLOCKED,
     IP_BLOCKED,
@@ -121,6 +122,16 @@ class ChallengeTests(TestCase):
         )
 
         self.assertEqual(classify(403, {}, body).category, CLOUDFLARE_CHALLENGE)
+
+    def test_cloudflare_block_page_is_named_and_does_not_need_a_browser(self) -> None:
+        body = "<html><head><title>Attention Required! | Cloudflare</title></head><body>blocked</body></html>"
+
+        result = classify(403, _CLOUDFLARE_FRONTED_HEADERS, body)
+
+        self.assertEqual(result.category, CLOUDFLARE_BLOCK)
+        self.assertFalse(result.browser_required)
+        self.assertEqual(classify(200, {}, body).category, SUCCESS)
+        self.assertEqual(classify(403, {}, "<title>Attention Required!</title>").category, UNKNOWN_BLOCK)
 
     def test_turnstile_interstitial_is_a_captcha(self) -> None:
         result = classify(403, {}, _CAPTCHA_BODY)

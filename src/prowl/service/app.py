@@ -32,6 +32,7 @@ from prowl.browser.config import (
     default_profile_archive,
     default_profile_dir,
 )
+from prowl.browser.exceptions import ClassifiedLoadError
 from prowl.browser.proxy.certificates import ProxyCertificates
 from prowl.browser.proxy.egress import (
     DEFAULT_EGRESS_IDLE_SECONDS,
@@ -570,6 +571,9 @@ class Service:
 
         try:
             body = await self._dispatch(start, command)
+        except ClassifiedLoadError as exc:
+            body = error_response(start, exc.public_message)
+            body["reason"] = exc.reason
         except CallerSafeError as exc:
             body = error_response(start, str(exc))
         except TimeoutError:

@@ -6,15 +6,18 @@ import base64
 import contextlib
 import json
 import time
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Self, cast
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from loguru import logger
+from playwright.async_api import Error as PlaywrightError
 from pydoll.browser.tab import Tab
 from pydoll.commands.dom_commands import DomCommands
 from pydoll.commands.fetch_commands import FetchCommands
 from pydoll.commands.runtime_commands import RuntimeCommands
 from pydoll.commands.target_commands import TargetCommands
+from pydoll.exceptions import PageLoadTimeout
 from pydoll.protocol.dom.types import Node as PDNode
 from pydoll.protocol.fetch.events import FetchEvent
 from pydoll.protocol.fetch.types import RequestStage
@@ -23,7 +26,13 @@ from turbohtml import parse as tb_parse
 
 from prowl.browser.browser import Browser, TabGroup
 from prowl.browser.cookies import Cookie, Cookies
-from prowl.browser.exceptions import JSONExtractError, PageLoadError
+from prowl.browser.exceptions import (
+    AccessBlockedError,
+    ChallengeRequiredError,
+    ClassifiedLoadError,
+    JSONExtractError,
+    PageLoadError,
+)
 from prowl.browser.headers import HEADER_SCOPE_DOCUMENT, HEADER_SCOPES, normalize_custom_headers
 from prowl.browser.solvers import ChallengeSolver, CloudflareSolver, click_embedded_turnstile, solve_visible_captcha
 from prowl.browser.solvers.cloudflare import (
@@ -32,14 +41,14 @@ from prowl.browser.solvers.cloudflare import (
     find_and_click_turnstile,
 )
 from prowl.browser.utils import run_coroutine_sync
-from prowl.cloudflare import CHALLENGE_TITLE, MITIGATED_CHALLENGE, MITIGATED_HEADER
+from prowl.cloudflare import BLOCK_TITLE, CHALLENGE_TITLE, MITIGATED_CHALLENGE, MITIGATED_HEADER
 from prowl.shutdown import get_process_cancel_token
 from prowl.structures import CaseInsensitiveDict
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+    from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 
-    from playwright.async_api import Page, Route
+    from playwright.async_api import Page, Response, Route
 
     from prowl.browser.solvers.vision.schemas import CaptchaAttemptResult, VisionOutcome
 
@@ -139,6 +148,7 @@ class PageHandler:
         self.cf_encountered: bool = False
         self.cf_encountered_on_url: str | None = None
         self.cf_solver_started: bool = False
+        self.access_blocked: bool = False
         self.user_agent: str | None = None
         self._on_request_callback_id: int | None = None
         self._header_route_matcher: Any = None
@@ -188,45 +198,76 @@ class PageHandler:
             await self.tab.enable_page_events()
             if solve_captcha and not self.challenge_solver.on_demand:
                 await self.start_challenge_solver()
-            await self.tab.go_to(self.url, timeout=round(self.get_time_left()))
+            with self._classify_load_failure(self._tg.ppage):
+                await self.tab.go_to(self.url, timeout=round(self.get_time_left()))
 
-            if not await self._check_if_loaded(cleanup=not solve_captcha):
-                msg = f"page load check mechanism failed out for: {url}"
-                raise PageLoadError(msg)
+                if not await self._check_if_loaded(cleanup=not solve_captcha):
+                    msg = f"page load check mechanism failed out for: {url}"
+                    raise PageLoadError(msg)
 
-            # Wait for page to load, if any redirects
-            logger.info("Waiting for requested page to load...")
-            await asyncio.wait_for(self._wait_page_load(), timeout=self.get_time_left())
-            page_url: str | None = None
-            captcha_provider: str | None = None
-            captcha_token: str | None = None
-            if solve_captcha:
-                page = self._tg.ppage
-                solved = await solve_visible_captcha(
-                    page,
-                    self.get_time_left,
-                    provider_attempts=self._provider_attempts(page),
+                # Wait for page to load, if any redirects
+                logger.info("Waiting for requested page to load...")
+                await asyncio.wait_for(self._wait_page_load(), timeout=self.get_time_left())
+                page_url: str | None = None
+                captcha_provider: str | None = None
+                captcha_token: str | None = None
+                if solve_captcha:
+                    page = self._tg.ppage
+                    solved = await solve_visible_captcha(
+                        page,
+                        self.get_time_left,
+                        provider_attempts=self._provider_attempts(page),
+                    )
+                    page_url = page.url
+                    if solved is not None:
+                        captcha_provider, captcha_token = solved
+                tree = await self.build_dom_tree()
+                self._raise_if_challenge_title(tree)
+
+                source = _add_doctype_header(tree.serialize(Html()))
+                return PageResponse(
+                    source=source,
+                    status_code=self.status_code,
+                    headers=self.response_headers,
+                    user_agent=self.user_agent,
+                    url=page_url or self.redirected_url,
+                    captcha_provider=captcha_provider,
+                    captcha_token=captcha_token,
                 )
-                page_url = page.url
-                if solved is not None:
-                    captcha_provider, captcha_token = solved
-            tree = await self.build_dom_tree()
-            self._raise_if_challenge_title(tree)
-
-            source = _add_doctype_header(tree.serialize(Html()))
-            return PageResponse(
-                source=source,
-                status_code=self.status_code,
-                headers=self.response_headers,
-                user_agent=self.user_agent,
-                url=page_url or self.redirected_url,
-                captcha_provider=captcha_provider,
-                captcha_token=captcha_token,
-            )
+        except ClassifiedLoadError:
+            raise
         except Exception as e:
             raise PageLoadError(e) from e
         finally:
             await self._cleanup()
+
+    @contextlib.contextmanager
+    def _classify_load_failure(self: Self, page: "Page") -> "Iterator[None]":
+        """Classify a load failure using only the latest main-document response."""
+        challenge_current = False
+
+        def observe_document(response: "Response") -> None:
+            nonlocal challenge_current
+            request = response.request
+            if not request.is_navigation_request():
+                return
+            # An early subframe navigation may not have a Playwright frame yet.
+            with contextlib.suppress(PlaywrightError):
+                if request.frame == page.main_frame:
+                    challenge_current = _is_mitigated(response.headers)
+
+        page.on("response", observe_document)
+        try:
+            yield
+        except (PageLoadError, PageLoadTimeout, TimeoutError) as exc:
+            # A block ends the load before Playwright may report its response, so it is checked first.
+            if self.access_blocked:
+                raise AccessBlockedError from exc
+            if challenge_current:
+                raise ChallengeRequiredError from exc
+            raise
+        finally:
+            page.remove_listener("response", observe_document)
 
     async def post(
         self,
@@ -629,6 +670,8 @@ class PageHandler:
 
         await self.tab.continue_request(_params["requestId"])
         response_body = dict(body)
+        if self._ended_on_block_page(url, status_code, response_body):
+            return
         # A challenge may also use a 5xx, so only its content tells it from a site that is down.
         server_failed = server_error and not _is_challenge_response(params.get("responseHeaders", []), response_body)
         if server_error and not server_failed and _are_urls_equal(url, self.url):
@@ -648,6 +691,15 @@ class PageHandler:
             self._loaded.set()
 
         return
+
+    def _ended_on_block_page(self: Self, url: str, status_code: int | None, body: dict[str, Any]) -> bool:
+        """End the load at once on Cloudflare's block page, which has nothing to solve."""
+        if not _are_urls_equal(url, (self.cf_encountered_on_url or self.redirected_url or self.url)):
+            return False
+        self.access_blocked = status_code == HTTPStatus.FORBIDDEN and _response_title(body).startswith(BLOCK_TITLE)
+        if self.access_blocked:
+            self._loaded.set()
+        return self.access_blocked
 
     async def _on_request_failed(self, request_id: str, url: str, reason: str) -> None:
         """Let the browser show its own error page, and end the load when the page itself failed."""
@@ -1174,11 +1226,16 @@ def _is_challenge_response(headers: list[dict[str, str]], body: dict[str, Any]) 
     """Identify a challenge by its explicit response header or interstitial title."""
     if _is_mitigated(_generate_headers(headers)):
         return True
+    return _response_title(body).startswith(CHALLENGE_TITLE)
+
+
+def _response_title(body: dict[str, Any]) -> str:
+    """Return the document title of an intercepted body, or an empty string when it has none."""
     try:
         content = body["body"]
         if body["base64Encoded"]:
             content = base64.b64decode(content).decode()
         title = tb_parse(content).select_one("title")
     except Exception:  # noqa: BLE001
-        return False
-    return bool(title and title.text.startswith(CHALLENGE_TITLE))
+        return ""
+    return title.text.strip() if title else ""

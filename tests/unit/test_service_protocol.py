@@ -16,7 +16,7 @@ from unittest.mock import patch
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from prowl.browser.exceptions import BrowserError
+from prowl.browser.exceptions import AccessBlockedError, BrowserError, ChallengeRequiredError
 from prowl.service import app as app_module
 from prowl.service.app import Service, ServiceConfig, create_app
 from prowl.service.backend import (
@@ -792,11 +792,27 @@ class SessionLeaseRaceTests(IsolatedAsyncioTestCase):
 class ErrorSanitizationTests(IsolatedAsyncioTestCase):
     """Backend failures surface safe messages, never internals."""
 
+    async def test_classified_load_failures_have_fixed_public_reasons(self) -> None:
+        for error, reason, message in (
+            (ChallengeRequiredError, "challenge_required", "browser verification required"),
+            (AccessBlockedError, "access_blocked", "access blocked by Cloudflare"),
+        ):
+            with self.subTest(reason=reason):
+                backend = FakeBackend(error=error())
+                status, body = await Service(_config(), backend).handle(
+                    {"cmd": "request.get", "url": "https://example.com/"}
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(body["status"], "error")
+                self.assertEqual(body["reason"], reason)
+                self.assertEqual(body["message"], message)
+
     async def test_unexpected_browser_error_is_generic(self) -> None:
         backend = FakeBackend(error=BrowserError("secret /home/user/.profile password=hunter2"))
         _, body = await Service(_config(), backend).handle({"cmd": "request.get", "url": "https://example.com/"})
         self.assertEqual(body["status"], "error")
         self.assertEqual(body["message"], "internal error while executing the command")
+        self.assertNotIn("reason", body)
         self.assertNotIn("hunter2", body["message"])
         self.assertNotIn(".profile", body["message"])
 

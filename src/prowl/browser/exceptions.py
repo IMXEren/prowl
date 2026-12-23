@@ -25,5 +25,29 @@ class PageLoadError(BrowserError):
     """Implies that the page load checker mechanism failed."""
 
 
+class ClassifiedLoadError(PageLoadError):
+    """A load failure whose fixed reason and message are safe to return to callers."""
+
+    reason: str
+    public_message: str
+
+    def __init__(self) -> None:
+        super().__init__(self.public_message)
+
+
+class ChallengeRequiredError(ClassifiedLoadError):
+    """The fetch ended with a confirmed main-document challenge unresolved."""
+
+    reason = "challenge_required"
+    public_message = "browser verification required"
+
+
+class AccessBlockedError(ClassifiedLoadError):
+    """The fetch ended on Cloudflare's block page, which offers no challenge."""
+
+    reason = "access_blocked"
+    public_message = "access blocked by Cloudflare"
+
+
 class JSONExtractError(BrowserError):
     """Implies that the json extractor mechanism failed or no such json."""

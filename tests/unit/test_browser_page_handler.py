@@ -21,12 +21,19 @@ from prowl.browser.page_handler import PageHandler, PageResponse
 
 
 class FakePage:
-    """Records scoped routes installed on the Playwright page."""
+    """Records scoped routes and listeners installed on the Playwright page."""
 
     def __init__(self) -> None:
         self.main_frame = object()
         self.routes: list[tuple[Any, Any]] = []
         self.unroutes: list[tuple[Any, Any]] = []
+        self.listeners: list[tuple[str, Any]] = []
+
+    def on(self, event: str, listener: Any) -> None:
+        self.listeners.append((event, listener))
+
+    def remove_listener(self, event: str, listener: Any) -> None:
+        self.listeners.remove((event, listener))
 
     async def route(self, pattern: Any, handler: Any) -> None:
         self.routes.append((pattern, handler))
@@ -237,6 +244,7 @@ class SiteGetHeaderIsolationTests(IsolatedAsyncioTestCase):
                 group = FakeTabGroup()
                 await self._get(group, fail=fail, headers={"authorization": "token"}, header_scope="document")
                 self.assertEqual(group.ppage.unroutes, group.ppage.routes)
+                self.assertEqual(group.ppage.listeners, [])
 
     async def test_core_rejects_unsafe_headers(self) -> None:
         for headers, message in (

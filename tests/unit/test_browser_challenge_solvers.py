@@ -17,8 +17,9 @@ from playwright.async_api import Frame, Page
 from pydoll.browser.tab import Tab
 from pydoll.protocol.dom.types import Node as PDNode
 from pydoll.protocol.dom.types import ShadowRootType
+from turbohtml import Element
 
-from prowl.browser.exceptions import PageLoadError
+from prowl.browser.exceptions import AccessBlockedError, ChallengeRequiredError, PageLoadError
 from prowl.browser.page_handler import PageHandler, resolve_page_handler
 from prowl.browser.solvers import ChallengeSolver, CloudflareSolver, click_embedded_turnstile
 from prowl.browser.solvers.cloudflare import _closed_body_shadows
@@ -52,6 +53,104 @@ def _site(solver: ChallengeSolver | None = None) -> tuple[PageHandler, Mock]:
     site.start = time.perf_counter()
     site.timeout = 30
     return site, tab
+
+
+class ChallengeRequiredTests(IsolatedAsyncioTestCase):
+    @staticmethod
+    def _fetch_site() -> tuple[PageHandler, Mock, Mock]:
+        tab = Mock(spec=Tab)
+        page = Mock(spec=Page)
+        ready_tab = asyncio.get_running_loop().create_future()
+        ready_tab.set_result(tab)
+        return PageHandler(Mock(ppage=page, ptab=ready_tab)), tab, page
+
+    async def test_terminal_status_tracks_only_main_document_responses(self) -> None:
+        cases = (
+            ([("main", True, True), ("main", True, True)], ChallengeRequiredError),
+            ([("main", True, True), ("main", True, False)], PageLoadError),
+            ([("main", True, False), ("child", True, True), ("main", False, True)], PageLoadError),
+        )
+        for events, expected in cases:
+            with self.subTest(events=events):
+                await self._assert_terminal(events, expected)
+
+    async def _assert_terminal(self, events: list[tuple[str, bool, bool]], expected: type[PageLoadError]) -> None:
+        site, tab, page = self._fetch_site()
+
+        async def navigate(*_args: Any, **_kwargs: Any) -> None:
+            observer = page.on.call_args.args[1]
+            for frame, navigation, challenge in events:
+                response = Mock(headers={"cf-mitigated": "challenge"} if challenge else {})
+                response.request.is_navigation_request.return_value = navigation
+                response.request.frame = page.main_frame if frame == "main" else object()
+                observer(response)
+
+        tab.go_to.side_effect = navigate
+        with self.assertRaises(expected) as caught:
+            await site.get(_TARGET, 0)
+        self.assertIs(type(caught.exception), expected)
+        page.remove_listener.assert_called_once_with("response", page.on.call_args.args[1])
+        tab.remove_callback.assert_awaited_once()
+        tab.disable_fetch_events.assert_awaited_once()
+        tab.disable_page_events.assert_awaited_once()
+
+    async def test_block_page_fails_at_once_and_a_plain_403_does_not(self) -> None:
+        block = "Attention Required! | Cloudflare"
+        for titles, timeout, expected in (
+            ((block,), 30, AccessBlockedError),
+            (("Forbidden", block), 30, AccessBlockedError),
+            (("Forbidden",), 0, PageLoadError),
+        ):
+            with self.subTest(titles=titles):
+                site, tab, _page = self._fetch_site()
+                tab.go_to.side_effect = self._forbidden_documents(site, tab, titles)
+                with self.assertRaises(expected) as caught:
+                    await asyncio.wait_for(site.get(_TARGET, timeout), 5)
+                self.assertIs(type(caught.exception), expected)
+                self.assertEqual(site._loaded.is_set(), expected is AccessBlockedError)
+                tab.handle_cloudflare_turnstile.assert_not_awaited()
+
+    @staticmethod
+    def _forbidden_documents(site: PageHandler, tab: Mock, titles: tuple[str, ...]) -> AsyncMock:
+        async def navigate(*_args: Any, **_kwargs: Any) -> None:
+            for title in titles:
+                body = {"body": f"<title>{title}</title>", "base64Encoded": False}
+                tab._execute_command = AsyncMock(return_value={"result": body})
+                await site._on_request(
+                    {
+                        "params": {
+                            "requestId": "request",
+                            "request": {"url": _TARGET, "headers": {"User-Agent": "UA"}},
+                            "responseStatusCode": 403,
+                            "responseHeaders": [],
+                        }
+                    }
+                )
+
+        return AsyncMock(side_effect=navigate)
+
+    async def test_challenge_followed_by_a_loaded_page_succeeds(self) -> None:
+        site, tab, page = self._fetch_site()
+
+        async def navigate(*_args: Any, **_kwargs: Any) -> None:
+            observer = page.on.call_args.args[1]
+            response = Mock(headers={"cf-mitigated": "challenge"})
+            response.request.is_navigation_request.return_value = True
+            response.request.frame = page.main_frame
+            observer(response)
+            response.headers = {}
+            observer(response)
+            site.response_found = True
+            site._loaded.set()
+
+        tab.go_to.side_effect = navigate
+        with (
+            patch.object(site, "_wait_page_load", new_callable=AsyncMock),
+            patch.object(site, "build_dom_tree", new=AsyncMock(return_value=Element("html"))),
+        ):
+            result = await site.get(_TARGET, 1)
+        self.assertIn("<html>", result.text)
+        page.remove_listener.assert_called_once_with("response", page.on.call_args.args[1])
 
 
 class CloudflareSolverTests(IsolatedAsyncioTestCase):

@@ -7,3 +7,5 @@ MITIGATED_HEADER: Final[str] = "cf-mitigated"
 MITIGATED_CHALLENGE: Final[str] = "challenge"
 #: Title prefix of the challenge page.
 CHALLENGE_TITLE: Final[str] = "Just a moment"
+#: Title prefix of the block page, which offers no challenge.
+BLOCK_TITLE: Final[str] = "Attention Required! | Cloudflare"

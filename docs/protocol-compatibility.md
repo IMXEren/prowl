@@ -43,6 +43,12 @@ Prowl reports observed response status and headers when available. Do not assume
 
 `returnOnlyCookies` keeps Prowl's existing response projection; clients should not rely on it removing fields exactly as FlareSolverr does. HTTP/auto results can also include execution diagnostics.
 
+If a browser fetch fails while its latest main-document response is a confirmed Cloudflare challenge, `/v1` returns `status: "error"` with `reason: "challenge_required"`. A plain 403 or a challenge in a subresource does not qualify.
+
+Cloudflare's block page ("Attention Required! | Cloudflare") has no challenge to pass. A browser fetch that reaches it fails immediately with `reason: "access_blocked"`. HTTP and auto results classify it as `CLOUDFLARE_BLOCK` without starting a browser.
+
+Either reason describes the completed attempt, not whether a new attempt will succeed.
+
 CAPTCHA response tokens do not guarantee that the target site's server will accept them.
 
 ## References

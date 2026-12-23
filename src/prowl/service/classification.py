@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Final
 
+from prowl.cloudflare import BLOCK_TITLE, MITIGATED_CHALLENGE, MITIGATED_HEADER
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -28,6 +30,8 @@ SUCCESS: Final[str] = "SUCCESS"
 JAVASCRIPT_REQUIRED: Final[str] = "JAVASCRIPT_REQUIRED"
 #: The response is a Cloudflare challenge interstitial.
 CLOUDFLARE_CHALLENGE: Final[str] = "CLOUDFLARE_CHALLENGE"
+#: The response is Cloudflare's block page, which offers no challenge to pass.
+CLOUDFLARE_BLOCK: Final[str] = "CLOUDFLARE_BLOCK"
 #: The response carries a CAPTCHA widget the caller has to solve.
 CAPTCHA: Final[str] = "CAPTCHA"
 #: The response refuses the request until it slows down.
@@ -57,8 +61,6 @@ _SUCCESS_STATUS_FLOOR: Final[int] = 200
 #: Statuses at or above this are blocks; a body signature is only trusted inside them.
 _BLOCK_STATUS_FLOOR: Final[int] = 400
 
-_CF_MITIGATED_HEADER: Final[str] = "cf-mitigated"
-_CF_MITIGATED_CHALLENGE: Final[str] = "challenge"
 _AUTHENTICATE_HEADER: Final[str] = "www-authenticate"
 
 #: Cloudflare challenge pages carry these; an ordinary fronted response carries none of them.
@@ -81,6 +83,9 @@ _CAPTCHA_MARKERS: Final[tuple[str, ...]] = (
     "recaptcha/api.js",
     "data-sitekey",
 )
+
+#: The title of Cloudflare's block page.
+_CLOUDFLARE_BLOCK_MARKERS: Final[tuple[str, ...]] = (f"<title>{BLOCK_TITLE}".lower(),)
 
 #: Phrases a refusal page uses when it refuses the network address itself.
 _IP_BLOCK_MARKERS: Final[tuple[str, ...]] = (
@@ -114,6 +119,7 @@ _JS_REQUIRED_RE: Final[re.Pattern[str]] = re.compile(
 _BODY_MARKERS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     (CLOUDFLARE_CHALLENGE, _CLOUDFLARE_CHALLENGE_MARKERS),
     (CAPTCHA, _CAPTCHA_MARKERS),
+    (CLOUDFLARE_BLOCK, _CLOUDFLARE_BLOCK_MARKERS),
     (IP_BLOCKED, _IP_BLOCK_MARKERS),
     (GEO_BLOCKED, _GEO_BLOCK_MARKERS),
 )
@@ -151,7 +157,7 @@ def classify(
     """
     body = body[:65536]
     lowered = {str(name).lower(): str(value).lower() for name, value in headers.items()}
-    if lowered.get(_CF_MITIGATED_HEADER, "").strip() == _CF_MITIGATED_CHALLENGE:
+    if lowered.get(MITIGATED_HEADER, "").strip() == MITIGATED_CHALLENGE:
         return _classify(CLOUDFLARE_CHALLENGE, "cf-mitigated: challenge")
     if status_code in _AUTH_STATUSES or _AUTHENTICATE_HEADER in lowered:
         return _classify(AUTH_REQUIRED, f"HTTP {status_code} asks the caller to authenticate")
@@ -230,6 +236,7 @@ __all__ = [
     "AUTH_REQUIRED",
     "BROWSER_REQUIRED_CATEGORIES",
     "CAPTCHA",
+    "CLOUDFLARE_BLOCK",
     "CLOUDFLARE_CHALLENGE",
     "GEO_BLOCKED",
     "IP_BLOCKED",
