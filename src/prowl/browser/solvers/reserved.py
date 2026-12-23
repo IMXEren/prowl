@@ -11,8 +11,9 @@ from urllib.parse import urlsplit
 from loguru import logger
 
 from prowl.browser.solvers.checkbox import _provider_for_frame
-from prowl.browser.solvers.cloudflare import turnstile_token_present
+from prowl.browser.solvers.cloudflare import CHALLENGE_SETTLE_SECONDS, turnstile_token_present
 from prowl.browser.solvers.dispatch import solve_visible_captcha
+from prowl.cloudflare import CHALLENGE_TITLE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -85,6 +86,13 @@ class ReservedCaptcha:
             self.handler.start = time.perf_counter()
             self.handler.timeout = _RESERVATION_CAPTCHA_SECONDS
             try:
+                if (await self.page.title()).startswith(CHALLENGE_TITLE):
+                    # The widget dispatcher attaches to the challenge frame, which keeps a full-page
+                    # challenge from clearing. The next document cancels this attempt.
+                    logger.debug("Reserved tab is on a Cloudflare challenge page")
+                    await self.handler.challenge_solver.start(self.handler.tab)
+                    await asyncio.sleep(CHALLENGE_SETTLE_SECONDS)
+                    continue
                 if await turnstile_token_present(self.page):
                     logger.debug("Reserved tab already holds a Turnstile token")
                     return

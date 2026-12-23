@@ -442,6 +442,7 @@ class StubGroup:
             self.listeners: dict[str, list[Any]] = {}
             self.main_frame = object()
             self.has_token = False
+            self.page_title = ""
             self.frames: list[Any] = []
             self.widgets: list[Any] = []
 
@@ -456,6 +457,9 @@ class StubGroup:
 
         async def evaluate_all(self, _expression: str) -> bool:
             return self.has_token
+
+        async def title(self) -> str:
+            return self.page_title
 
         def on(self, event: str, callback: Any) -> None:
             self.listeners.setdefault(event, []).append(callback)
@@ -1158,6 +1162,33 @@ class InteractiveBackendTests(IsolatedAsyncioTestCase):
             groups[0].ppage.frames.append(frame)
             groups[0].ppage.listeners["framenavigated"][0](frame)
             await asyncio.wait_for(retried.wait(), 1)
+            await asyncio.sleep(0.03)
+            self.assertEqual(calls, 2)
+            await backend.release_reserved_tab(tab)
+        await backend.aclose()
+
+    async def test_reserved_challenge_page_retries_natively_without_widget_dispatch(self) -> None:
+        backend, groups = self._backend()
+        cleared = asyncio.Event()
+        calls = 0
+
+        async def start(_solver: Any, _tab: Any) -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                groups[0].ppage.page_title = "Ready"
+                cleared.set()
+
+        with (
+            patch("prowl.browser.solvers.reserved.CHALLENGE_SETTLE_SECONDS", 0.01),
+            patch("prowl.browser.solvers.cloudflare.CloudflareSolver.start", start),
+            patch("prowl.browser.solvers.reserved.solve_visible_captcha", new_callable=AsyncMock) as dispatch,
+        ):
+            tab, _target = await backend.reserve_tab()
+            groups[0].ppage.page_title = "Just a moment..."
+            groups[0].ppage.listeners["domcontentloaded"][0]()
+            await asyncio.wait_for(cleared.wait(), 1)
+            dispatch.assert_not_awaited()
             await asyncio.sleep(0.03)
             self.assertEqual(calls, 2)
             await backend.release_reserved_tab(tab)
