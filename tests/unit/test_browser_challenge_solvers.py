@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -74,7 +74,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
     async def test_registered_site_override_runs_on_challenge_title(self) -> None:
         tab = Mock(spec=Tab)
 
-        override = Mock(spec=ChallengeSolver)
+        override = Mock(spec=ChallengeSolver, on_demand=False)
 
         class ProtectedSite(PageHandler):
             def __init__(self, tg: TabGroup) -> None:
@@ -98,6 +98,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
 
     async def test_detected_challenge_uses_on_demand_native_handler(self) -> None:
         site, tab = _site()
+        tab.handle_cloudflare_turnstile.side_effect = lambda **_kwargs: site._loaded.set()
 
         await site._check_cf_encounter(_TARGET, _CHALLENGE_BODY)
 
@@ -106,8 +107,95 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
         await site._cleanup()
         tab.handle_cloudflare_turnstile.assert_awaited_once()
 
+    async def test_each_new_challenge_document_runs_the_builtin_solver(self) -> None:
+        redirected = "https://protected.example/moved"
+        for url, status in ((_TARGET, 403), (_TARGET, 503), (redirected, 403)):
+            with self.subTest(url=url, status=status):
+                site, tab = _site()
+                site.url = _TARGET
+                site.redirected_url = redirected if url == redirected else None
+                tab._execute_command = AsyncMock(return_value={"result": _CHALLENGE_BODY})
+                event = {
+                    "params": {
+                        "requestId": "request",
+                        "request": {"url": url, "headers": {"User-Agent": "UA"}},
+                        "responseStatusCode": status,
+                        "responseHeaders": [{"name": "cf-mitigated", "value": "challenge"}],
+                    }
+                }
+                loaded = site._loaded
+                tab.handle_cloudflare_turnstile.side_effect = lambda *, _loaded=loaded, **_kwargs: _loaded.set()
+                for _ in range(3):
+                    loaded.clear()
+                    await site._on_request(event)
+                self.assertEqual(tab.handle_cloudflare_turnstile.await_count, 3)
+                self.assertFalse(site.response_found)
+
+    async def test_same_challenge_page_is_retried_until_it_clears(self) -> None:
+        site, tab = _site()
+
+        async def attempt(**_kwargs: Any) -> None:
+            if tab.handle_cloudflare_turnstile.await_count == 3:
+                site._loaded.set()
+
+        tab.handle_cloudflare_turnstile.side_effect = attempt
+        with patch("prowl.browser.page_handler.CHALLENGE_SETTLE_SECONDS", 0.01):
+            await asyncio.wait_for(site._check_cf_encounter(_TARGET, _CHALLENGE_BODY), 5)
+        attempts = tab.handle_cloudflare_turnstile.await_count
+        self.assertTrue(site._loaded.is_set())
+        self.assertGreaterEqual(attempts, 3)
+
+    async def test_new_challenge_document_ends_the_settle_wait(self) -> None:
+        site, tab = _site()
+
+        async def attempt(**_kwargs: Any) -> None:
+            if tab.handle_cloudflare_turnstile.await_count == 2:
+                site._loaded.set()
+
+        tab.handle_cloudflare_turnstile.side_effect = attempt
+        running = asyncio.create_task(site._check_cf_encounter(_TARGET, _CHALLENGE_BODY))
+        await asyncio.sleep(0.05)
+        self.assertFalse(running.done())
+        await site._check_cf_encounter(_TARGET, _CHALLENGE_BODY)
+        await asyncio.wait_for(running, 2)
+        self.assertTrue(site._loaded.is_set())
+
+    async def test_retry_stops_at_the_deadline_and_after_cleanup(self) -> None:
+        with patch("prowl.browser.page_handler.CHALLENGE_SETTLE_SECONDS", 0.01):
+            site, tab = _site()
+            site.timeout = 0.1
+            await asyncio.wait_for(site._check_cf_encounter(_TARGET, _CHALLENGE_BODY), 5)
+            self.assertGreater(tab.handle_cloudflare_turnstile.await_count, 1)
+
+            site, tab = _site()
+            running = asyncio.create_task(site._check_cf_encounter(_TARGET, _CHALLENGE_BODY))
+            await asyncio.sleep(0)
+            await site._cleanup()
+            await asyncio.wait_for(running, 5)
+            tab.handle_cloudflare_turnstile.assert_awaited_once()
+            self.assertFalse(site.cf_solver_started)
+
+    async def test_challenge_during_an_attempt_does_not_overlap_it(self) -> None:
+        site, tab = _site()
+        release = asyncio.Event()
+
+        async def attempt(**_kwargs: Any) -> None:
+            await release.wait()
+            site._loaded.set()
+
+        tab.handle_cloudflare_turnstile.side_effect = attempt
+        for expected in (1, 2):
+            release.clear()
+            site._loaded.clear()
+            running = asyncio.create_task(site._check_cf_encounter(_TARGET, _CHALLENGE_BODY))
+            await asyncio.sleep(0)
+            await site._check_cf_encounter(_TARGET, _CHALLENGE_BODY)
+            self.assertEqual(tab.handle_cloudflare_turnstile.await_count, expected)
+            release.set()
+            await running
+
     async def test_plain_title_does_not_start_solver(self) -> None:
-        solver = Mock(spec=ChallengeSolver)
+        solver = Mock(spec=ChallengeSolver, on_demand=False)
         site, _tab = _site(solver)
 
         await site._check_cf_encounter(_TARGET, _PLAIN_BODY)
@@ -117,7 +205,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
         self.assertFalse(site.cf_solver_started)
 
     async def test_duplicate_activation_starts_once(self) -> None:
-        solver = Mock(spec=ChallengeSolver)
+        solver = Mock(spec=ChallengeSolver, on_demand=False)
         site, tab = _site(solver)
 
         await site.start_challenge_solver()
@@ -127,7 +215,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
         self.assertTrue(site.cf_solver_started)
 
     async def test_cancelled_start_still_stops_captured_tab(self) -> None:
-        solver = Mock(spec=ChallengeSolver)
+        solver = Mock(spec=ChallengeSolver, on_demand=False)
         solver.start = AsyncMock(side_effect=asyncio.CancelledError())
         site, tab = _site(solver)
 
@@ -143,7 +231,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
         self.assertTrue(site.cleanup_done)
 
     async def test_failed_stop_retains_ownership_and_blocks_reset(self) -> None:
-        solver = Mock(spec=ChallengeSolver)
+        solver = Mock(spec=ChallengeSolver, on_demand=False)
         solver.stop = AsyncMock(side_effect=RuntimeError("stop failed"))
         site, tab = _site(solver)
 
@@ -160,7 +248,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
             site._reset()
 
         # A changed class selection still retries the captured solver/tab.
-        replacement = Mock(spec=ChallengeSolver)
+        replacement = Mock(spec=ChallengeSolver, on_demand=False)
         site.challenge_solver = replacement
         solver.stop = AsyncMock()
         await site._cleanup()
@@ -172,7 +260,7 @@ class PageHandlerChallengeSolverTests(IsolatedAsyncioTestCase):
         self.assertTrue(site.cleanup_done)
 
     async def test_cleanup_without_challenge_keeps_default_behavior(self) -> None:
-        solver = Mock(spec=ChallengeSolver)
+        solver = Mock(spec=ChallengeSolver, on_demand=False)
         site, tab = _site(solver)
 
         await site._cleanup()

@@ -17,6 +17,8 @@ from pydoll.elements.web_element import WebElement
 from pydoll.protocol.dom.types import Node as PDNode
 
 TURNSTILE_INPUT_SELECTOR = "input[name='cf-turnstile-response']"
+#: Wait after a challenge click before trying again, so a click still being verified is not repeated.
+CHALLENGE_SETTLE_SECONDS = 10
 
 
 async def turnstile_token_present(page: Page) -> bool:
@@ -29,6 +31,9 @@ async def turnstile_token_present(page: Page) -> bool:
 class ChallengeSolver(Protocol):
     """Activates and deactivates native challenge handling on one tab."""
 
+    #: Whether ``start`` handles one challenge and returns, instead of staying active until ``stop``.
+    on_demand: bool = False
+
     async def start(self, tab: Tab) -> None:
         """Begin native challenge handling on *tab*."""
         ...
@@ -40,6 +45,8 @@ class ChallengeSolver(Protocol):
 
 class CloudflareSolver:
     """Handle an observed Cloudflare challenge on the selected native tab."""
+
+    on_demand = True
 
     async def start(self, tab: Tab) -> None:
         """Use PyDoll's bounded, on-demand Turnstile traversal."""

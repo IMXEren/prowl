@@ -26,8 +26,13 @@ from prowl.browser.cookies import Cookie, Cookies
 from prowl.browser.exceptions import JSONExtractError, PageLoadError
 from prowl.browser.headers import HEADER_SCOPE_DOCUMENT, HEADER_SCOPES, normalize_custom_headers
 from prowl.browser.solvers import ChallengeSolver, CloudflareSolver, click_embedded_turnstile, solve_visible_captcha
-from prowl.browser.solvers.cloudflare import TURNSTILE_INPUT_SELECTOR, find_and_click_turnstile
+from prowl.browser.solvers.cloudflare import (
+    CHALLENGE_SETTLE_SECONDS,
+    TURNSTILE_INPUT_SELECTOR,
+    find_and_click_turnstile,
+)
 from prowl.browser.utils import run_coroutine_sync
+from prowl.cloudflare import CHALLENGE_TITLE, MITIGATED_CHALLENGE, MITIGATED_HEADER
 from prowl.shutdown import get_process_cancel_token
 from prowl.structures import CaseInsensitiveDict
 
@@ -116,6 +121,7 @@ class PageHandler:
     def __init__(self: Self, tg: TabGroup) -> None:
         self._tg = tg
         self._loaded = asyncio.Event()
+        self._new_challenge = asyncio.Event()
         self.challenge_solver: ChallengeSolver = CloudflareSolver()
         self._active_solver: tuple[ChallengeSolver, Tab] | None = None
         # Optional backend-wired provider adapters survive ``_reset``.
@@ -180,7 +186,7 @@ class PageHandler:
                 await self._install_scoped_headers(headers, header_scope)
             await self._add_network_listeners()
             await self.tab.enable_page_events()
-            if solve_captcha and type(self.challenge_solver) is not CloudflareSolver:
+            if solve_captcha and not self.challenge_solver.on_demand:
                 await self.start_challenge_solver()
             await self.tab.go_to(self.url, timeout=round(self.get_time_left()))
 
@@ -254,7 +260,7 @@ class PageHandler:
 
             body = result.get("body") or ""
             title_lower = body.lower()
-            if "<title>just a moment" in title_lower:
+            if f"<title>{CHALLENGE_TITLE}".lower() in title_lower:
                 msg = "cloudflare protection (captcha verification required)"
                 raise PageLoadError(msg)
 
@@ -301,12 +307,12 @@ class PageHandler:
     def _raise_if_challenge_title(tree: Element) -> None:
         """Raise :class:`PageLoadError` when *tree* still shows the challenge title."""
         title_el = tree.select_one("title")
-        if title_el and title_el.text and title_el.text.lower().startswith("just a moment"):
+        if title_el and title_el.text and title_el.text.lower().startswith(CHALLENGE_TITLE.lower()):
             msg = "cloudflare protection (captcha verification required)"
             raise PageLoadError(msg)
 
     async def _verify_with_native_solver(self: Self, page: "Page", initial: list[str]) -> tuple[bool, str | None]:
-        if self._active_solver is not None and type(self._active_solver[0]) is not CloudflareSolver:
+        if self._active_solver is not None and not self._active_solver[0].on_demand:
             return False, None
         if any(initial):
             response = await page.evaluate(_TURNSTILE_RESPONSE_EXPRESSION)
@@ -627,7 +633,7 @@ class PageHandler:
         server_failed = server_error and not _is_challenge_response(params.get("responseHeaders", []), response_body)
         if server_error and not server_failed and _are_urls_equal(url, self.url):
             self.cf_encountered = False
-        if not self.cf_encountered:
+        if not self.cf_encountered or _are_urls_equal(url, self.cf_encountered_on_url):
             await self._check_cf_encounter(url, response_body)
 
         _status_code = str(params["responseStatusCode"])
@@ -673,30 +679,56 @@ class PageHandler:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Exception occurred while checking for cf: {e}")
         else:
-            if title and title.text.startswith("Just a moment") and not self.cf_encountered:
+            if title and title.text.startswith(CHALLENGE_TITLE):
                 self.cf_encountered = True
                 self.cf_encountered_on_url = url
                 logger.debug("[Cloudflare] encountered the checkbox challenge")
-                if not self.cf_solver_started:
-                    logger.debug("[Cloudflare] handling the observed challenge")
+                self._new_challenge.set()
+                # The page load reports the shared deadline itself.
+                with contextlib.suppress(TimeoutError):
                     await self.start_challenge_solver()
 
     async def start_challenge_solver(self: Self) -> None:
-        """Activate the challenge solver on the current tab exactly once.
+        """Activate the challenge solver on the current tab.
+
+        An on-demand solver clicks at most once per call, so it runs again while the
+        challenge remains, leaving each click time to be verified. Attempts never
+        overlap. Other solvers stay active until cleanup and start once.
 
         The solver instance and the exact native tab it activates are captured
         before awaiting, so a failed or cancelled activation is still stopped
         on that same tab during cleanup. The native response and loaded DOM
         remain the authority on whether the challenge was solved.
         """
-        if self._active_solver is not None:
+        if self._active_solver is None:
+            self._active_solver = (self.challenge_solver, self.tab)
+        elif not self.cf_solver_started or not self._active_solver[0].on_demand:
             return
-        solver = self.challenge_solver
-        tab = self.tab
-        self._active_solver = (solver, tab)
+        owned = self._active_solver
+        solver, tab = owned
+        self.cf_solver_started = False
         async with asyncio.timeout(self.get_time_left()):
-            await solver.start(tab)
-        self.cf_solver_started = True
+            while True:
+                logger.debug("[Cloudflare] handling the observed challenge")
+                await solver.start(tab)
+                if not solver.on_demand or not await self._challenge_remains(owned):
+                    break
+        if self._active_solver is owned:
+            self.cf_solver_started = True
+
+    async def _challenge_remains(self: Self, owned: "tuple[ChallengeSolver, Tab]") -> bool:
+        """Give the last click time to be verified, then report whether *owned* must retry.
+
+        A new challenge document means that click is settled, so it ends the wait early.
+        """
+        self._new_challenge.clear()
+        waits = [asyncio.create_task(event.wait()) for event in (self._loaded, self._new_challenge)]
+        try:
+            await asyncio.wait(waits, timeout=CHALLENGE_SETTLE_SECONDS, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for wait in waits:
+                wait.cancel()
+        return self._active_solver is owned and self.cf_encountered and not self._loaded.is_set()
 
     async def _stop_challenge_solver(self: Self) -> None:
         """Stop the owned challenge solver, releasing ownership only on success.
@@ -1133,9 +1165,14 @@ def _clear_stored_cookies() -> None:
 atexit.register(_clear_stored_cookies)
 
 
+def _is_mitigated(headers: "Mapping[str, str]") -> bool:
+    """Whether the response header names a challenge."""
+    return headers.get(MITIGATED_HEADER, "").strip().lower() == MITIGATED_CHALLENGE
+
+
 def _is_challenge_response(headers: list[dict[str, str]], body: dict[str, Any]) -> bool:
     """Identify a challenge by its explicit response header or interstitial title."""
-    if _generate_headers(headers).get("cf-mitigated", "").lower() == "challenge":
+    if _is_mitigated(_generate_headers(headers)):
         return True
     try:
         content = body["body"]
@@ -1144,4 +1181,4 @@ def _is_challenge_response(headers: list[dict[str, str]], body: dict[str, Any]) 
         title = tb_parse(content).select_one("title")
     except Exception:  # noqa: BLE001
         return False
-    return bool(title and title.text.startswith("Just a moment"))
+    return bool(title and title.text.startswith(CHALLENGE_TITLE))

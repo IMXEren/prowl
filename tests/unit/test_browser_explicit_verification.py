@@ -355,6 +355,8 @@ class SiteGetVerificationTests(IsolatedAsyncioTestCase):
         group, tab = self._group()
 
         class CustomSolver(CloudflareSolver):
+            on_demand = False
+
             def __init__(self) -> None:
                 self.started_tab: Tab | None = None
 
