@@ -38,6 +38,9 @@ vision = [
 cloakbrowser = [
     "cloakbrowser[geoip]==0.8.1",
 ]
+chimpbrowser = [
+    "chimpbrowser[geoip] @ git+https://gitea.com/Skater1501/chimpbrowser.git@v0.1.1",
+]
 clearcote = [
     "clearcote==0.78.0",
 ]

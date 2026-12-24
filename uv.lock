@@ -451,6 +451,22 @@ wheels = [
 ]
 
 [[package]]
+name = "chimpbrowser"
+version = "0.1.1"
+source = { git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.1#a60c94c2698bfab0a7f0389dd3a95c0069da3e22" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "httpx" },
+    { name = "playwright" },
+]
+
+[package.optional-dependencies]
+geoip = [
+    { name = "geoip2" },
+    { name = "socksio" },
+]
+
+[[package]]
 name = "clearcote"
 version = "0.78.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1302,6 +1318,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+chimpbrowser = [
+    { name = "chimpbrowser", extra = ["geoip"] },
+]
 clearcote = [
     { name = "clearcote" },
 ]
@@ -1324,6 +1343,7 @@ vision = [
 requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
+    { name = "chimpbrowser", extras = ["geoip"], marker = "extra == 'chimpbrowser'", git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.1" },
     { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.78.0" },
     { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.8.1" },
     { name = "cryptography", specifier = "==51.0.1" },
@@ -1339,7 +1359,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.8" },
     { name = "turbohtml", specifier = "==1.17.5" },
 ]
-provides-extras = ["clearcote", "cloakbrowser", "dev", "test", "vision"]
+provides-extras = ["chimpbrowser", "clearcote", "cloakbrowser", "dev", "test", "vision"]
 
 [[package]]
 name = "pycparser"

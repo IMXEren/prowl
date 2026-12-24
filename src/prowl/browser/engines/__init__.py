@@ -34,6 +34,7 @@ def supplied_binary() -> str | None:
 class BrowserEngineName(enum.StrEnum):
     """Supported browser engines, each installed with the extra of the same name."""
 
+    CHIMPBROWSER = "chimpbrowser"
     CLOAKBROWSER = "cloakbrowser"
     CLEARCOTE = "clearcote"
 

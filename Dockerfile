@@ -30,7 +30,7 @@ RUN --mount=type=bind,from=windows_fonts,source=.,target=/tmp/windows-fonts,ro \
         fc-cache -f; \
     fi
 
-# Browser engine baked into the image: cloakbrowser or clearcote.
+# Browser engine baked into the image: chimpbrowser, cloakbrowser or clearcote.
 ARG PROWL_BROWSER_ENGINE=cloakbrowser
 
 ENV PROWL_BROWSER_ENGINE=${PROWL_BROWSER_ENGINE} \

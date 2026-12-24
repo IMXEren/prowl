@@ -17,7 +17,7 @@ src/prowl/
     page_handler.py   PageHandler/PageResponse, challenge handling, DOM tree building, POST fetch
     cookies.py        cookie persistence helpers
     driver/           concrete Playwright + pydoll driver ownership
-    engines/          browser engine selection (CloakBrowser, Clearcote)
+    engines/          browser engine selection (ChimpBrowser, CloakBrowser, Clearcote)
     lifecycle/        startup, profile warm/pack, shutdown state machine
     profile/          Chromium search-engine injection
   shutdown.py         generic process signal/cancellation coordinator
@@ -381,9 +381,9 @@ command is safe to retry.
 ## Browser engine
 
 The Chromium build Prowl launches comes from an engine, installed as an extra and picked with
-`PROWL_BROWSER_ENGINE`: `cloakbrowser` (default, `prowl[cloakbrowser]`) or `clearcote`
-(`prowl[clearcote]`). Install several with `pip install "prowl[cloakbrowser,clearcote]"`. One
-engine runs per Prowl process.
+`PROWL_BROWSER_ENGINE`: `chimpbrowser` (`prowl[chimpbrowser]`), `cloakbrowser` (default,
+`prowl[cloakbrowser]`) or `clearcote` (`prowl[clearcote]`). Install several with
+`pip install "prowl[chimpbrowser,cloakbrowser,clearcote]"`. One engine runs per Prowl process.
 
 The engine owns the binary, its fingerprint switches, the persistent launch and humanized input.
 Everything else, including contexts, egress, the CDP gateway and challenge solvers, is the same
@@ -397,9 +397,12 @@ The binary comes from, in order:
    with a license key.
 3. For CloakBrowser without a key, CloakHQ's last keyless build, downloaded from its GitHub
    releases and checked against the signed checksums published there.
+4. For ChimpBrowser, the pinned build from its release, joined from its parts and checked
+   against the pinned checksum. Its SDK never downloads on its own, so Prowl installs it.
 
-`scripts/cloakbrowser.sh` and `scripts/clearcote.sh` install an engine's binary and the GeoIP
-database its SDK reads, ahead of the first launch. The image build runs the one for its engine.
+`scripts/chimpbrowser.sh`, `scripts/cloakbrowser.sh` and `scripts/clearcote.sh` install an
+engine's binary and the GeoIP database its SDK reads, ahead of the first launch. The image
+build runs the one for its engine.
 
 The Clearcote engine keeps the persona seed in the profile directory, so a profile presents the
 same machine on every launch.
@@ -410,8 +413,9 @@ The browser opens a window on the container's X display. Its default launch size
 which may be larger than the display. `PROWL_WINDOW_SIZE` sets the launch size explicitly as
 `WIDTHxHEIGHT`, for example `1600x900`.
 
-The configured size sets the initial window and reported screen size. With CloakBrowser, the page
-viewport follows the space available inside the window and can be smaller. Clearcote also uses the
+The configured size sets the initial window and reported screen size. With ChimpBrowser and
+CloakBrowser, the page viewport follows the space available inside the window and can be smaller.
+Clearcote also uses the
 configured dimensions for its page viewport. Leaving the setting unset keeps the default size.
 
 The window is always placed at the origin, so the window manager fits it to the screen rather than
