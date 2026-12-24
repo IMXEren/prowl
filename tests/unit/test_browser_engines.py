@@ -21,16 +21,19 @@ class EngineSelectionTests(TestCase):
         engines.selected_engine.cache_clear()
         self.addCleanup(engines.selected_engine.cache_clear)
 
-    def test_cloakbrowser_is_the_default(self) -> None:
-        with patch.dict(os.environ, {}, clear=False):
+    def test_chimpbrowser_is_the_default(self) -> None:
+        module = "prowl.browser.engines.chimpbrowser"
+        sdk = {"chimpbrowser": MagicMock(), "chimpbrowser.human": MagicMock()}
+        with patch.dict(os.environ, {}, clear=False), patch.dict(sys.modules, sdk):
             os.environ.pop(engines.ENGINE_ENV, None)
+            sys.modules.pop(module, None)
             engine = engines.selected_engine()
-        self.assertEqual(getattr(engine, "__name__", ""), "prowl.browser.engines.cloakbrowser")
+        self.assertEqual(getattr(engine, "__name__", ""), module)
 
     def test_unknown_engine_is_rejected(self) -> None:
         with (
             patch.dict(os.environ, {engines.ENGINE_ENV: "chrome"}),
-            self.assertRaisesRegex(BrowserStartError, "must be one of cloakbrowser, clearcote"),
+            self.assertRaisesRegex(BrowserStartError, "must be one of chimpbrowser, cloakbrowser, clearcote"),
         ):
             engines.selected_engine()
 
