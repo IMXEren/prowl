@@ -1,3 +1,14 @@
+## [2.0.0-dev.31](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.30...v2.0.0-dev.31) (2026-12-24)
+
+### Bug Fixes
+
+* **service:** cancel fetches whose caller disconnected ([c512485](https://github.com/IMXEren/prowl/commit/c51248567a77ed103d669484ee1ead00589c6b37))
+
+### New Features
+
+* **engines:** ChimpBrowser engine ([aac997f](https://github.com/IMXEren/prowl/commit/aac997f6373c19af7ccf71a42047f665e6291de0))
+* **engines:** default to ChimpBrowser ([eddac6f](https://github.com/IMXEren/prowl/commit/eddac6f562320192049688223dd7df59896d6455))
+
 ## [2.0.0-dev.30](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.29...v2.0.0-dev.30) (2026-12-23)
 
 ### Bug Fixes
