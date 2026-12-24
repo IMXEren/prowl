@@ -39,7 +39,7 @@ class BrowserEngineName(enum.StrEnum):
     CLEARCOTE = "clearcote"
 
 
-DEFAULT_ENGINE = BrowserEngineName.CLOAKBROWSER
+DEFAULT_ENGINE = BrowserEngineName.CHIMPBROWSER
 
 
 class BrowserEngine(Protocol):
@@ -71,7 +71,7 @@ class BrowserEngine(Protocol):
 
 @functools.cache
 def selected_engine() -> BrowserEngine:
-    """Return the engine named by ``PROWL_BROWSER_ENGINE``, cloakbrowser by default."""
+    """Return the engine named by ``PROWL_BROWSER_ENGINE``, chimpbrowser by default."""
     raw = os.environ.get(ENGINE_ENV, "").strip().lower() or DEFAULT_ENGINE
     try:
         name = BrowserEngineName(raw)

@@ -381,8 +381,8 @@ command is safe to retry.
 ## Browser engine
 
 The Chromium build Prowl launches comes from an engine, installed as an extra and picked with
-`PROWL_BROWSER_ENGINE`: `chimpbrowser` (`prowl[chimpbrowser]`), `cloakbrowser` (default,
-`prowl[cloakbrowser]`) or `clearcote` (`prowl[clearcote]`). Install several with
+`PROWL_BROWSER_ENGINE`: `chimpbrowser` (default, `prowl[chimpbrowser]`), `cloakbrowser`
+(`prowl[cloakbrowser]`) or `clearcote` (`prowl[clearcote]`). Install several with
 `pip install "prowl[chimpbrowser,cloakbrowser,clearcote]"`. One engine runs per Prowl process.
 
 The engine owns the binary, its fingerprint switches, the persistent launch and humanized input.
@@ -397,8 +397,11 @@ The binary comes from, in order:
    with a license key.
 3. For CloakBrowser without a key, CloakHQ's last keyless build, downloaded from its GitHub
    releases and checked against the signed checksums published there.
-4. For ChimpBrowser, the pinned build from its release, joined from its parts and checked
-   against the pinned checksum. Its SDK never downloads on its own, so Prowl installs it.
+4. For ChimpBrowser, the pinned 159 build from its release, downloaded by its SDK: the
+   parts are joined and checked against the pinned checksum.
+
+Prefer a 159 build over a 146 one wherever both are available; the 146 keyless build that
+CloakBrowser's fallback installs is a legacy last resort.
 
 `scripts/chimpbrowser.sh`, `scripts/cloakbrowser.sh` and `scripts/clearcote.sh` install an
 engine's binary and the GeoIP database its SDK reads, ahead of the first launch. The image
@@ -447,7 +450,7 @@ display), mounts the `prowl-state` volume at `/state` for the persistent profile
 healthchecks `/healthz`. The service listens on `8191` on the Compose network only; it is
 not published to the host by default. For an opt-in localhost-only debugging bind, use the
 commented `ports` block in `docker-compose.yml`. The image installs one browser engine with
-its binary and GeoIP database, CloakBrowser by default; build with
+its binary and GeoIP database, ChimpBrowser by default; build with
 `--build-arg PROWL_BROWSER_ENGINE=clearcote` for Clearcote. The image runs as a non-root user,
 and keeps Chromium's `--no-sandbox` because containers do not grant the user namespaces its
 sandbox needs. Compose builds
