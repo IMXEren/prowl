@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from loguru import logger
 
+from prowl.cancellation import finish, open_or_close
 from prowl.service.http_transport import (
     HttpClient,
     HttpIdentity,
@@ -126,7 +127,7 @@ async def observe_identity(context: BrowserContext) -> HttpIdentity:
     :raises UnsupportedIdentityError: when the reported persona has no matching profile, when the
         probe page reported no client hints, or when its user agent disagrees with the one it sent.
     """
-    page = await context.new_page()
+    page = await open_or_close(context.new_page())
     captured: dict[str, str] = {}
     try:
 
@@ -142,7 +143,7 @@ async def observe_identity(context: BrowserContext) -> HttpIdentity:
         await page.goto(_PROBE_URL, wait_until="domcontentloaded")
         reported = await page.evaluate(_OBSERVE_SCRIPT)
     finally:
-        await page.close()
+        await finish(page.close())
     observed = _observed_identity(reported)
     identity = resolve_http_identity(observed)
     wire_user_agent = captured.get("user-agent", "")

@@ -893,6 +893,54 @@ class HttpContractTests(IsolatedAsyncioTestCase):
         self.assertEqual(body["status"], "ok")
         self.assertEqual(body["solution"]["status"], 200)
 
+    async def test_disconnected_caller_cancels_only_its_fetch(self) -> None:
+        backend = FakeBackend(delay=30)
+        client = TestClient(TestServer(create_app(_config(), backend)))
+        await client.start_server()
+        try:
+            abandoned = [
+                asyncio.create_task(client.post("/v1", json={"cmd": "request.get", "url": f"https://{name}.example/"}))
+                for name in ("running", "queued")
+            ]
+            await self._until(lambda: backend.active == 1)
+            for request in abandoned:
+                request.cancel()
+            await self._until(lambda: backend.active == 0)
+            backend._delay = 0
+            response = await client.post("/v1", json={"cmd": "request.get", "url": "https://next.example/"})
+            self.assertEqual((await response.json())["status"], "ok")
+            urls = [request.url for _, request in backend.requests]
+            self.assertEqual(len(urls), 2)
+            self.assertEqual(urls[-1], "https://next.example/")
+        finally:
+            await client.close()
+
+    async def test_disconnected_caller_does_not_cancel_a_session_change(self) -> None:
+        started, finished = asyncio.Event(), asyncio.Event()
+
+        async def handle(_service: Service, _payload: Any, **_kwargs: Any) -> tuple[int, dict[str, Any]]:
+            started.set()
+            await asyncio.sleep(0.05)
+            finished.set()
+            return 200, {}
+
+        client = TestClient(TestServer(create_app(_config(), FakeBackend())))
+        await client.start_server()
+        try:
+            with patch.object(Service, "handle", handle):
+                request = asyncio.create_task(client.post("/v1", json={"cmd": "sessions.destroy", "session": "s"}))
+                await started.wait()
+                request.cancel()
+                await asyncio.wait_for(finished.wait(), 2)
+        finally:
+            await client.close()
+
+    @staticmethod
+    async def _until(condition: Any) -> None:
+        async with asyncio.timeout(3):
+            while not condition():  # noqa: ASYNC110 - the state under test has no event
+                await asyncio.sleep(0.01)
+
     async def test_malformed_json_body_is_400(self) -> None:
         response = await self.client.post("/v1", data="{not json")
         self.assertEqual(response.status, 400)

@@ -875,7 +875,10 @@ async def _handle_command(request: web.Request) -> web.Response:
             status=400,
             headers={_REQUEST_ID_HEADER: request_id},
         )
-    status, body = await service.handle(payload, request_id=request_id)
+    work = asyncio.ensure_future(service.handle(payload, request_id=request_id))
+    # Only a fetch is worthless without its caller. Session and tab changes run to completion.
+    is_fetch = isinstance(payload, dict) and payload.get("cmd") in {CMD_REQUEST_GET, CMD_REQUEST_POST}
+    status, body = await (work if is_fetch else asyncio.shield(work))
     return web.json_response(body, status=status, headers={_REQUEST_ID_HEADER: request_id})
 
 
@@ -1031,7 +1034,15 @@ def run_server(config: ServiceConfig | None = None, backend: Backend | None = No
     )
     app = create_app(resolved, browser_backend)
     logger.info(f"prowl listening on {resolved.host}:{resolved.port}")
-    web.run_app(app, host=resolved.host, port=resolved.port, access_log=None, print=None)
+    # A disconnected caller cancels its fetch, so abandoned requests do not hold up the queue.
+    web.run_app(
+        app,
+        host=resolved.host,
+        port=resolved.port,
+        access_log=None,
+        print=None,
+        handler_cancellation=True,
+    )
 
 
 __all__ = [

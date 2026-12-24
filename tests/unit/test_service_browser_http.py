@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from playwright.async_api import Browser, BrowserContext, Page
 
@@ -388,6 +388,28 @@ class _ClientTests(IsolatedAsyncioTestCase):
             await manager.aclose()
         self.assertEqual(fake_browser.pages_created, 2)
         self.assertIs(client._context, context)
+
+    async def test_cancelled_probe_closes_a_page_that_was_still_opening(self) -> None:
+        _, context, _, fake_context = _build()
+        started, opened = asyncio.Event(), asyncio.Event()
+        new_page = context.new_page
+
+        async def slow_new_page() -> Any:
+            started.set()
+            await opened.wait()
+            return await new_page()
+
+        manager = BrowserHttpClients()
+        with patch.object(context, "new_page", slow_new_page):
+            task = asyncio.ensure_future(manager.client(context, None))
+            await asyncio.wait_for(started.wait(), 2)
+            task.cancel()
+            await asyncio.sleep(0)
+            opened.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertTrue(fake_context.pages[0].closed)
+        await manager.aclose()
 
     async def test_a_closed_context_is_not_reopened(self) -> None:
         _, context, _, fake_context = _build()

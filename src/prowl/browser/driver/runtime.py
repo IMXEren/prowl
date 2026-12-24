@@ -22,6 +22,7 @@ from prowl.browser.driver.contexts import (
 )
 from prowl.browser.engines import humanize_context, launch_persistent_context
 from prowl.browser.exceptions import BrowserContextError, BrowserError, BrowserStartError, BrowserTabError
+from prowl.cancellation import finish, open_or_close
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
@@ -484,7 +485,7 @@ class BrowserRuntimeState:
         handle = self.resolve_context(context)
         async with self.spawn_lock:
             self.contexts.require_own(handle)
-            page = await handle.context.new_page()
+            page = await open_or_close(handle.context.new_page())
             try:
                 cdp = await handle.context.new_cdp_session(page)
                 try:
@@ -497,7 +498,7 @@ class BrowserRuntimeState:
                 self.target_to_page_map[target_id] = page
                 self.target_page_owned[target_id] = True
             except BaseException:
-                await page.close()
+                await finish(page.close())
                 raise
         return (target_id, page)
 
@@ -606,7 +607,9 @@ class BrowserRuntimeState:
             if target_id not in group.child_target_ids:
                 msg = f"Target {target_id} does not belong to this tab group."
                 raise BrowserTabError(msg)
+        await finish(self._close_child_page(group, target_id))
 
+    async def _close_child_page(self, group: TabGroup, target_id: str) -> None:
         target_page = self.get_pw_page(target_id)
         if target_page is not None and self.target_page_owned.get(target_id, True):
             await target_page.close()
@@ -617,10 +620,16 @@ class BrowserRuntimeState:
                 group.child_target_ids.remove(target_id)
 
     async def close_group(self, group: TabGroup) -> None:
-        """Close all targets for a group and release its concurrency slot once."""
+        """Close all targets for a group and release its concurrency slot once.
+
+        A cancelled caller still waits for the pages to close, so none is left open or tracked.
+        """
         if group._quitting:  # noqa: SLF001
             return
         group._quitting = True  # noqa: SLF001
+        await finish(self._close_group_pages(group))
+
+    async def _close_group_pages(self, group: TabGroup) -> None:
         errors: list[BaseException] = []
         try:
             async with group._lock:  # noqa: SLF001

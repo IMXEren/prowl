@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal, TypedDict, cast
 
 from prowl.browser.config import DEFAULT_MAX_CONTEXTS
 from prowl.browser.exceptions import BrowserContextError
+from prowl.cancellation import open_or_close
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -195,13 +196,7 @@ class BrowserContextManager:
                     f" cannot create session {session_id!r}."
                 )
                 raise BrowserContextError(msg)
-            creation = asyncio.ensure_future(create())
-            try:
-                context = await asyncio.shield(creation)
-            except asyncio.CancelledError:
-                context = await creation
-                await context.close()
-                raise
+            context = await open_or_close(create())
             handle = BrowserContextHandle(session_id=session_id, context=context, owner=self._owner)
             self._isolated[session_id] = handle
             self.context_created_total += 1

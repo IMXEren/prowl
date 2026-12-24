@@ -550,6 +550,54 @@ class BrowserContextRuntimeTests(IsolatedAsyncioTestCase):
         self.assertTrue(context.is_closed())
         self.assertEqual(self.fixture.state.contexts.isolated_ids(), ())
 
+    async def test_cancelled_page_creation_closes_the_page_after_it_opens(self) -> None:
+        started, opened = asyncio.Event(), asyncio.Event()
+        pages: list[_FakePage] = []
+        new_page = _FakeContext.new_page
+
+        async def slow_new_page(context: _FakeContext) -> _FakePage:
+            started.set()
+            await opened.wait()
+            pages.append(await new_page(context))
+            return pages[0]
+
+        with patch.object(_FakeContext, "new_page", slow_new_page):
+            task = asyncio.create_task(self.fixture.state.create_tab_group(TabGroup, _noop_start, lambda: True))
+            await started.wait()
+            task.cancel()
+            await asyncio.sleep(0)
+            opened.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertTrue(pages[0].closed)
+        self.assertEqual(self.fixture.state.target_to_page_map, {})
+        self.assertEqual(self.fixture.state.group_semaphore._value, 3)
+
+    async def test_cancelled_group_close_still_closes_and_forgets_every_page(self) -> None:
+        group = await self.fixture.state.create_tab_group(TabGroup, _noop_start, lambda: True)
+        await group.new_tab()
+        pages = [cast("_FakePage", page) for page in self.fixture.state.target_to_page_map.values()]
+        started, closing = asyncio.Event(), asyncio.Event()
+        close = _FakePage.close
+
+        async def slow_close(page: _FakePage) -> None:
+            started.set()
+            await closing.wait()
+            await close(page)
+
+        with patch.object(_FakePage, "close", slow_close):
+            task = asyncio.create_task(group.quit())
+            await started.wait()
+            task.cancel()
+            await asyncio.sleep(0)
+            task.cancel()
+            closing.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertEqual([page.closed for page in pages], [True, True])
+        self.assertEqual(self.fixture.state.target_to_page_map, {})
+        self.assertEqual(self.fixture.state.group_semaphore._value, 3)
+
     async def test_child_close_failure_still_closes_parent_and_returns_slot(self) -> None:
         group = await self.fixture.state.create_tab_group(TabGroup, _noop_start, lambda: True)
         parent = group.ppage

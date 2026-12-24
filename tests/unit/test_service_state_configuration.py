@@ -86,6 +86,12 @@ class RunServerStateDirTests(TestCase):
         self.assertIsNone(backend._state_store)
         self.assertFalse(root.exists())
 
+    def test_the_server_cancels_the_requests_of_disconnected_callers(self) -> None:
+        """aiohttp's test server always cancels, so only this covers the real server's setting."""
+        with patch.object(app_module.web, "run_app") as run_app:
+            run_server(ServiceConfig(), Mock(spec=Backend))
+        self.assertTrue(run_app.call_args.kwargs["handler_cancellation"])
+
     def test_an_injected_backend_is_used_as_is(self) -> None:
         """Boundary: an explicit backend is never replaced and its directory is never created."""
         with tempfile.TemporaryDirectory() as tmp:

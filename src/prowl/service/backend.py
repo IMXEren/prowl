@@ -49,6 +49,7 @@ from prowl.browser.proxy.egress import (
     parse_egress_boundary,
 )
 from prowl.browser.solvers.reserved import ReservedCaptcha
+from prowl.cancellation import finish
 from prowl.service.browser_http import BrowserHttpClients
 from prowl.service.classification import CAPTCHA, CLOUDFLARE_CHALLENGE, SUCCESS, classify
 from prowl.service.context_state import ContextStateError, ContextStateStore
@@ -641,14 +642,14 @@ class BrowserBackend:
         if store is None or handle is None or not _context_handle_live(handle):
             return
         state = await handle.context.storage_state(indexed_db=True)
-        await _run_blocking_io(store.save, session.egress, session.session_id, state)
+        await finish(asyncio.to_thread(store.save, session.egress, session.session_id, state))
 
     async def _forget_context_state(self, egress: str, session_id: str) -> None:
         """Delete a binding's saved state, if a store is configured."""
         store = self._state_store
         if store is None:
             return
-        await _run_blocking_io(store.delete, egress, session_id)
+        await finish(asyncio.to_thread(store.delete, egress, session_id))
 
     async def _forget_missing_session(self, session_id: str, cleanup: SessionInfo | None) -> None:
         """Delete an isolated binding's state when a destroy never initialized it this generation.
@@ -1858,24 +1859,6 @@ def _normalize_cookies(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if "name" in entry and "value" in entry:
             normalized.append(entry)
     return normalized
-
-
-async def _run_blocking_io[**P, T](func: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
-    """Join state mutations before propagating cancellation, including repeated cancellation."""
-    worker = asyncio.create_task(asyncio.to_thread(func, *args, **kwargs))
-    try:
-        return await asyncio.shield(worker)
-    except asyncio.CancelledError:
-        while not worker.done():
-            try:
-                await asyncio.shield(worker)
-            except asyncio.CancelledError:
-                continue
-            except Exception:  # noqa: BLE001 - cancellation remains the primary failure
-                break
-        if not worker.cancelled():
-            worker.exception()
-        raise
 
 
 __all__ = [
