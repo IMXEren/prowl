@@ -1,3 +1,9 @@
+## [2.0.0-dev.32](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.31...v2.0.0-dev.32) (2026-12-25)
+
+### Dependencies
+
+* **deps:** bump ChimpBrowser to 0.1.2 ([b465fc8](https://github.com/IMXEren/prowl/commit/b465fc81e206dd928acb55a3463524db85bd8826))
+
 ## [2.0.0-dev.31](https://github.com/IMXEren/prowl/compare/v2.0.0-dev.30...v2.0.0-dev.31) (2026-12-24)
 
 ### Bug Fixes
