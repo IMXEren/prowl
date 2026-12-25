@@ -452,8 +452,8 @@ wheels = [
 
 [[package]]
 name = "chimpbrowser"
-version = "0.1.1"
-source = { git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.1#a60c94c2698bfab0a7f0389dd3a95c0069da3e22" }
+version = "0.1.2"
+source = { git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.2#dd62f54f5c9d413a1a9bfed02b4af653a6a0b576" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
@@ -1343,7 +1343,7 @@ vision = [
 requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
-    { name = "chimpbrowser", extras = ["geoip"], marker = "extra == 'chimpbrowser'", git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.1" },
+    { name = "chimpbrowser", extras = ["geoip"], marker = "extra == 'chimpbrowser'", git = "https://gitea.com/Skater1501/chimpbrowser.git?rev=v0.1.2" },
     { name = "clearcote", marker = "extra == 'clearcote'", specifier = "==0.78.0" },
     { name = "cloakbrowser", extras = ["geoip"], marker = "extra == 'cloakbrowser'", specifier = "==0.8.1" },
     { name = "cryptography", specifier = "==51.0.1" },
