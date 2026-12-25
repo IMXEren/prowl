@@ -1,6 +1,6 @@
 """Audit built Prowl wheel/sdist artifacts for forbidden payloads and version drift.
 
-A released Prowl artifact must contain source only: never the CloakBrowser
+A released Prowl artifact must contain source only: never an engine
 binary, the persistent browser profile or its caches, credentials, fonts, the
 GeoIP database, or any other runtime state. The audit also fails when a built
 artifact's version does not match the version semantic-release is about to tag.
@@ -42,7 +42,7 @@ FORBIDDEN_SUFFIXES = (
 FORBIDDEN_NAME_PATTERNS = (
     re.compile(r"(^|/)\.env(\.|$)", re.IGNORECASE),
     re.compile(r"(^|/)node_modules/", re.IGNORECASE),
-    re.compile(r"cloakbrowser", re.IGNORECASE),
+    re.compile(r"(^|/)\.?(cloakbrowser|clearcote)([-_.][^/]*)?/", re.IGNORECASE),  # engine caches and builds
     re.compile(r"browser[-_]?profile", re.IGNORECASE),
     re.compile(r"(^|/)chrome([-_.]|$)", re.IGNORECASE),
     re.compile(r"geoip|geolite", re.IGNORECASE),
