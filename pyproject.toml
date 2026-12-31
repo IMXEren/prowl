@@ -42,7 +42,7 @@ chimpbrowser = [
     "chimpbrowser[geoip] @ git+https://gitea.com/Skater1501/chimpbrowser.git@v0.1.2",
 ]
 clearcote = [
-    "clearcote==0.78.0",
+    "clearcote==0.83.0",
 ]
 
 [project.scripts]
